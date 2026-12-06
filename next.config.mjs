@@ -2,6 +2,12 @@
 const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
+  allowedDevOrigins: [
+    '**.run.app',
+    '**.googleusercontent.com',
+    '**.google.com',
+    '**.web.app',
+  ],
   images: {
     remotePatterns: [
       {

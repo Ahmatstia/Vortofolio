@@ -2,18 +2,57 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
+import { ArrowUpRight, Layers } from 'lucide-react';
 import { Project } from '@/types';
 
 interface ProjectCardProps {
   project: Project;
-  variant?: 'simple' | 'detailed';
+  variant?: 'simple' | 'detailed' | 'bento-hero';
   index: number;
   className?: string;
 }
 
-/* ─── Media Layer (reusable) ─────────────────────────────────────────── */
-const MediaLayer: React.FC<{ project: Project }> = ({ project }) => {
+function getCategoryAccent(category: string): {
+  text: string;
+  bar: string;
+  hoverBorder: string;
+  hoverCircle: string;
+  softBg: string;
+} {
+  if (category === 'AI / ML') {
+    return {
+      text: 'text-[#EA580C]',
+      bar: 'bg-[#F97316]',
+      hoverBorder: 'hover:border-[#F97316]/50',
+      hoverCircle: 'group-hover:bg-[#F97316] group-hover:border-[#F97316] group-hover:text-white',
+      softBg: 'from-[#FFF7ED] to-[#FFEDD5]',
+    };
+  }
+  if (category === 'WEB') {
+    return {
+      text: 'text-[#0D9488]',
+      bar: 'bg-[#0D9488]',
+      hoverBorder: 'hover:border-[#0D9488]/50',
+      hoverCircle: 'group-hover:bg-[#0D9488] group-hover:border-[#0D9488] group-hover:text-white',
+      softBg: 'from-[#F0FDFA] to-[#CCFBF1]',
+    };
+  }
+  return {
+    text: 'text-[#2563EB]',
+    bar: 'bg-[#2563EB]',
+    hoverBorder: 'hover:border-[#2563EB]/50',
+    hoverCircle: 'group-hover:bg-[#2563EB] group-hover:border-[#2563EB] group-hover:text-white',
+    softBg: 'from-[#EFF6FF] to-[#DBEAFE]',
+  };
+}
+
+const MediaFrame: React.FC<{ project: Project; aspectClass: string; softBg: string }> = ({
+  project,
+  aspectClass,
+  softBg,
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [imgFailed, setImgFailed] = useState(false);
   const [videoActive, setVideoActive] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
 
@@ -34,23 +73,30 @@ const MediaLayer: React.FC<{ project: Project }> = ({ project }) => {
 
   return (
     <div
-      className="absolute inset-0"
+      className={`relative w-full ${aspectClass} overflow-hidden rounded-xl bg-gradient-to-br ${softBg} border border-[#E2E8F4]/70`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      {/* Thumbnail image */}
-      <img
-        src={project.image}
-        alt={project.title}
-        loading="lazy"
-        className="w-full h-full object-cover group-hover:scale-105 transition-all duration-700 ease-out"
-        style={{
-          opacity: videoActive && videoReady ? 0 : 1,
-          transition: 'opacity 0.4s ease',
-        }}
-      />
+      {!imgFailed ? (
+        <img
+          src={project.image}
+          alt={project.title}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          style={{
+            opacity: videoActive && videoReady ? 0 : 1,
+            transition: 'opacity 0.35s ease, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1)',
+          }}
+        />
+      ) : (
+        <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
+          <Layers className="w-7 h-7 text-[#2563EB]" strokeWidth={1.5} />
+          <span className="font-serif-display text-lg text-[#0F172A]">{project.title}</span>
+        </div>
+      )}
 
-      {/* Video preview — only rendered if URL exists */}
       {project.previewVideo && (
         <video
           ref={videoRef}
@@ -63,144 +109,77 @@ const MediaLayer: React.FC<{ project: Project }> = ({ project }) => {
           className="absolute inset-0 w-full h-full object-cover"
           style={{
             opacity: videoActive && videoReady ? 1 : 0,
-            transition: 'opacity 0.4s ease',
+            transition: 'opacity 0.35s ease',
           }}
         />
-      )}
-
-      {/* PREVIEW badge — muncul saat video aktif */}
-      {project.previewVideo && (
-        <div
-          className="absolute top-3 left-3 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm rounded-full px-2.5 py-1 z-10"
-          style={{
-            opacity: videoActive && videoReady ? 1 : 0,
-            transform: videoActive && videoReady ? 'translateY(0)' : 'translateY(-4px)',
-            transition: 'opacity 0.35s ease, transform 0.35s ease',
-          }}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-          <span className="font-hanken text-[9px] uppercase tracking-widest font-bold text-white/90">
-            Preview
-          </span>
-        </div>
       )}
     </div>
   );
 };
 
-/* ─── Simple Variant ─────────────────────────────────────────────────── */
-const SimpleCard: React.FC<{ project: Project; index: number; className: string }> = ({
-  project,
-  index,
-  className,
-}) => (
-  <Link
-    href={`/projects/${project.id}`}
-    className={`group bg-brand-surface rounded-[18px] p-3 border border-brand-border/50 shadow-[0_4px_20px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_32px_rgba(15,23,42,0.1)] hover:-translate-y-1.5 transition-all duration-300 cursor-pointer block ${className}`}
-  >
-    <div className="relative w-full aspect-[4/3] rounded-[14px] overflow-hidden mb-3">
-      <MediaLayer project={project} />
-
-      {/* Gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-to-t from-brand-text/25 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-
-      {/* Index badge */}
-      <span className="absolute top-3 left-3 bg-brand-bg/90 backdrop-blur-sm rounded-full px-2.5 py-1 font-hanken text-[10px] uppercase tracking-wider font-bold text-brand-text-muted z-10">
-        {String(index + 1).padStart(2, '0')}
-      </span>
-
-    </div>
-
-    <div className="p-1">
-      <span className="font-hanken text-[10px] uppercase tracking-wider text-brand-text-muted font-bold block mb-1">
-        {project.client} — {project.year}
-      </span>
-      <h3 className="font-garamond text-xl font-bold text-brand-text group-hover:text-brand-accent transition-colors">
-        {project.title}
-      </h3>
-    </div>
-  </Link>
-);
-
-/* ─── Detailed Variant ───────────────────────────────────────────────── */
-const DetailedCard: React.FC<{ project: Project; index: number; className: string }> = ({
-  project,
-  index,
-  className,
-}) => (
-  <Link href={`/projects/${project.id}`} className={`group cursor-pointer block ${className}`}>
-    <div className="relative rounded-[20px] bg-brand-surface p-3 border border-brand-border shadow-[0_4px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_16px_40px_rgba(15,23,42,0.14)] hover:-translate-y-1.5 transition-all duration-300">
-      {/* Number tag */}
-      <span className="absolute -top-3 -left-3 z-10 w-9 h-9 rounded-full bg-brand-bg border border-brand-border/70 flex items-center justify-center font-hanken text-[11px] font-bold text-brand-text-muted shadow-[0_4px_10px_rgba(15,23,42,0.08)] group-hover:bg-brand-accent group-hover:text-white group-hover:border-brand-accent transition-colors duration-300">
-        {String(index + 1).padStart(2, '0')}
-      </span>
-
-      {/* Media area */}
-      <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden mb-4 bg-brand-bg">
-        <MediaLayer project={project} />
-
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-brand-text/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-
-        {/* Featured badge */}
-        {project.featured && (
-          <div className="absolute bottom-4 left-4 bg-brand-bg/90 backdrop-blur-sm text-brand-accent text-[10px] uppercase font-hanken font-bold tracking-widest px-3 py-1.5 rounded-full shadow-sm flex items-center gap-1.5 z-10">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
-            Featured
-          </div>
-        )}
-      </div>
-
-      {/* Info */}
-      <div className="px-2 pb-2">
-        <div className="flex justify-between items-start gap-2 mb-2">
-          <h2 className="font-garamond text-2xl font-bold text-brand-text group-hover:text-brand-accent transition-colors leading-tight">
-            {project.title}
-          </h2>
-          <span className="font-hanken text-xs font-bold text-brand-muted-light shrink-0 mt-1">
-            {project.year}
-          </span>
-        </div>
-
-        <p className="font-hanken text-xs text-brand-text-muted mb-4 line-clamp-2 leading-relaxed">
-          {project.shortDescription}
-        </p>
-
-        <div className="flex items-center justify-between">
-          <div className="flex gap-2 flex-wrap">
-            {project.tags.slice(0, 2).map((tag) => (
-              <span
-                key={tag}
-                className="px-3 py-1 rounded-full bg-brand-bg text-brand-text-muted-alt font-hanken text-[10px] font-bold tracking-wider border border-brand-border"
-              >
-                {tag}
-              </span>
-            ))}
-            {project.tags.length > 2 && (
-              <span className="px-2.5 py-1 rounded-full text-brand-muted-light font-hanken text-[10px] font-bold">
-                +{project.tags.length - 2}
-              </span>
-            )}
-          </div>
-          <span className="material-symbols-outlined text-brand-muted-light text-base opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0 transition-all duration-300">
-            arrow_forward
-          </span>
-        </div>
-      </div>
-    </div>
-  </Link>
-);
-
-/* ─── Export ─────────────────────────────────────────────────────────── */
 export const ProjectCard: React.FC<ProjectCardProps> = ({
   project,
   variant = 'detailed',
   index,
   className = '',
 }) => {
-  if (variant === 'simple') {
-    return <SimpleCard project={project} index={index} className={className} />;
-  }
-  return <DetailedCard project={project} index={index} className={className} />;
-};
+  const isHero = variant === 'bento-hero';
+  const aspectClass = isHero ? 'aspect-[16/10]' : 'aspect-[4/3]';
+  const indexLabel = String(index + 1).padStart(2, '0');
+  const accent = getCategoryAccent(project.category);
 
+  return (
+    <Link
+      href={`/projects/${project.id}`}
+      className={`group relative flex flex-col rounded-2xl bg-white border border-[#E2E8F4] p-4 sm:p-5 shadow-[0_8px_30px_-18px_rgba(15,23,42,0.14)] hover:shadow-[0_20px_44px_-20px_rgba(37,99,235,0.22)] ${accent.hoverBorder} hover:-translate-y-1 transition-all duration-200 overflow-hidden ${className}`}
+    >
+      {/* Crisp top hairline category color signature */}
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-[3px] ${accent.bar} opacity-85 group-hover:opacity-100 transition-opacity`}
+      />
+
+      <MediaFrame project={project} aspectClass={aspectClass} softBg={accent.softBg} />
+
+      <div className="flex flex-col flex-1 pt-5">
+        {/* Clean unboxed metadata row — zero pills */}
+        <div className="flex items-center justify-between gap-3 text-xs text-[#64748B] mb-2.5">
+          <div className="flex items-center gap-2 min-w-0 truncate">
+            <span className={`font-mono-tabular font-semibold ${accent.text}`}>{indexLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate font-medium text-[#334155]">{project.category}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-tabular">{project.year}</span>
+          </div>
+          <span
+            className={`w-8 h-8 rounded-full border border-[#E2E8F4] bg-[#F8FAFC] text-[#475569] flex items-center justify-center transition-all duration-200 shrink-0 ${accent.hoverCircle}`}
+          >
+            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <h3
+          className={`font-serif-display font-bold text-[#0F172A] group-hover:text-[#2563EB] transition-colors leading-snug mb-2 ${
+            isHero ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
+          }`}
+        >
+          {project.title}
+        </h3>
+
+        <p className="text-sm text-[#475569] leading-relaxed line-clamp-2 mb-4">
+          {project.shortDescription}
+        </p>
+
+        {/* Quiet typographic tech summary — no bordered pill clouds */}
+        <div className="mt-auto pt-3 border-t border-[#E2E8F4] flex items-center justify-between gap-3 text-xs text-[#64748B]">
+          <span className="truncate font-mono-tabular text-[11px]">
+            {project.techStack.slice(0, 3).join(' · ')}
+          </span>
+          <span className="text-[#0F172A] font-medium shrink-0 whitespace-nowrap">
+            {project.role}
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+};

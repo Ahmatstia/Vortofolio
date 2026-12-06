@@ -1,36 +1,49 @@
 import type { Metadata } from 'next';
-import { EB_Garamond, Hanken_Grotesk, Geist } from 'next/font/google';
+import {
+  Bricolage_Grotesque,
+  Plus_Jakarta_Sans,
+  JetBrains_Mono,
+} from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
-import { BottomNav } from '@/components/layout/BottomNav';
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
-
-const garamond = EB_Garamond({
+const bricolage = Bricolage_Grotesque({
   subsets: ['latin'],
-  variable: '--font-garamond',
+  weight: ['500', '600', '700'],
+  variable: '--font-bricolage',
   display: 'swap',
 });
 
-const hanken = Hanken_Grotesk({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-hanken',
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Ahmat Setiadi — Portofolio',
-  description: 'Mahasiswa Teknik Informatika (Peminatan Sistem Cerdas/AI) — Portofolio Web, Mobile & AI oleh Ahmat Setiadi',
+  metadataBase: new URL('https://ahmtstia.dev'),
+  title: 'Ahmat Setiadi — Portofolio Sistem Cerdas, Web & Mobile',
+  description:
+    'Mahasiswa Teknik Informatika (Peminatan Sistem Cerdas/AI) — Portofolio 3D Interaktif Web, Mobile & Deep Learning oleh Ahmat Setiadi',
   icons: {
     icon: '/favicon.png',
     apple: '/favicon.png',
   },
   openGraph: {
-    title: 'Ahmat Setiadi — Portofolio',
-    description: 'Mahasiswa Teknik Informatika (Peminatan Sistem Cerdas/AI) — Portofolio Web, Mobile & AI oleh Ahmat Setiadi',
+    title: 'Ahmat Setiadi — Portofolio Sistem Cerdas, Web & Mobile',
+    description:
+      'Mahasiswa Teknik Informatika (Peminatan Sistem Cerdas/AI) — Portofolio Web, Mobile & AI oleh Ahmat Setiadi',
     url: 'https://ahmtstia.dev',
-    siteName: 'ahmtstia',
+    siteName: 'Ahmat Setiadi',
     images: [
       {
         url: '/favicon.png',
@@ -44,7 +57,8 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Ahmat Setiadi — Portofolio',
-    description: 'Mahasiswa Teknik Informatika (Peminatan Sistem Cerdas/AI) — Portofolio Web, Mobile & AI',
+    description:
+      'Mahasiswa Teknik Informatika (Peminatan Sistem Cerdas/AI) — Portofolio Web, Mobile & AI',
   },
 };
 
@@ -54,22 +68,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={cn("light", garamond.variable, hanken.variable, "font-sans", geist.variable)}>
-      <head>
-        {/* Material Symbols Outlined icon font */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="bg-brand-bg text-brand-text antialiased min-h-screen flex flex-col selection:bg-brand-accent/20 selection:text-brand-accent">
+    <html
+      lang="id"
+      className={cn(bricolage.variable, jakarta.variable, jetbrains.variable)}
+    >
+      <body className="bg-[#F4F1EA] text-[#142628] antialiased min-h-screen flex flex-col selection:bg-[#193A3C]/15 selection:text-[#142628]">
         <Header />
-        <main className="flex-1 flex flex-col w-full">
-          {children}
-        </main>
-        <BottomNav />
+        <main className="flex-1 flex flex-col w-full">{children}</main>
       </body>
     </html>
   );
