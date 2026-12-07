@@ -121,7 +121,10 @@ function createRoundedSlabGeometry(
  * Constructs the upgraded architectural 3D studio floorplan diorama, 5 richly furnished
  * conceptual rooms, smooth sculpted stylized developer character, companion drone, and ambiance.
  */
-export function buildStudioDiorama(maxAnisotropy: number): StudioDioramaBuild {
+export function buildStudioDiorama(
+  maxAnisotropy: number,
+  windowGlassMat?: THREE.Material
+): StudioDioramaBuild {
   const root = new THREE.Group();
   root.name = 'StudioOfficeDiorama';
 
@@ -308,8 +311,8 @@ export function buildStudioDiorama(maxAnisotropy: number): StudioDioramaBuild {
   goldBaseTrim.position.set(0, -0.175, 0);
   root.add(goldBaseTrim);
 
-  // Exterior architectural blueprint grid below diorama
-  const outerGrid = new THREE.GridHelper(34, 34, 0x2a3144, 0x151924);
+  // Exterior subtle frosted arctic grid below diorama
+  const outerGrid = new THREE.GridHelper(34, 34, 0x1d3f4d, 0x0d1f2b);
   outerGrid.position.y = -0.35;
   root.add(outerGrid);
 
@@ -350,17 +353,19 @@ export function buildStudioDiorama(maxAnisotropy: number): StudioDioramaBuild {
   westCap.position.set(-6.65, 2.56, 0);
   root.add(westCap);
 
-  // Three panoramic twilight city skyline windows along North Wall
-  const skylineWindowMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: skylineTex,
-      emissiveMap: skylineTex,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.78,
-      roughness: 0.18,
-      metalness: 0.1,
-    })
-  );
+  // Three panoramic winter aurora windows along North Wall
+  const skylineWindowMat =
+    windowGlassMat ??
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        map: skylineTex,
+        emissiveMap: skylineTex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.78,
+        roughness: 0.18,
+        metalness: 0.1,
+      })
+    );
   const windowPositionsX = [-4.2, 0, 4.2];
   for (const wx of windowPositionsX) {
     const frame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.45, 1.24, 0.09)), darkMetalMat);

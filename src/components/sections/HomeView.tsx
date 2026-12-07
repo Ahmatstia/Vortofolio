@@ -38,8 +38,16 @@ import {
   worldToMinimapPercent,
 } from '@/lib/three/studio-world';
 import { EditorialManifestoStrip } from '@/components/home/EditorialManifestoStrip';
+import { EditorialLandingHero } from '@/components/home/EditorialLandingHero';
 import { InteractiveCaseStudyStage } from '@/components/home/InteractiveCaseStudyStage';
 import { StudioClosingFolio } from '@/components/home/StudioClosingFolio';
+import {
+  HomeLandingMode,
+  LandingModeToggle,
+} from '@/components/ui/LandingModeToggle';
+import { resolveLandingMode } from '@/lib/portfolio-logic';
+
+const LANDING_MODE_STORAGE_KEY = 'ahmtstia-home-mode';
 
 const COMPASS_TICKS = [
   { deg: 0, label: 'U' },
@@ -56,6 +64,7 @@ export const HomeView: React.FC = () => {
   const router = useRouter();
   const sceneRef = useRef<StudioSceneHandle>(null);
 
+  const [landingMode, setLandingMode] = useState<HomeLandingMode>('3d');
   const [activeZoneId, setActiveZoneId] = useState<StudioZoneId>('lobby');
   const [cameraMode, setCameraMode] = useState<StudioCameraMode>('overview');
   const [gamePaused, setGamePaused] = useState<boolean>(false);
@@ -130,13 +139,40 @@ export const HomeView: React.FC = () => {
     router.push(activeZone.ctaHref);
   }, [activeZone.ctaHref, router]);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      setDockOpen(false);
+  const handleChangeLandingMode = useCallback((nextMode: HomeLandingMode) => {
+    if (nextMode === 'editorial') {
+      sceneRef.current?.exitPointerLock();
+      setGamePaused(false);
+      setCameraMode('overview');
+      setMinimapOpen(false);
+      setInfoDrawerOpen(false);
+    }
+    setLandingMode(nextMode);
+    try {
+      window.sessionStorage.setItem(LANDING_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage failures in restricted contexts
     }
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.innerWidth < 768) {
+      setDockOpen(false);
+    }
+    try {
+      const saved = window.sessionStorage.getItem(LANDING_MODE_STORAGE_KEY);
+      const resolved = resolveLandingMode(saved);
+      if (resolved !== '3d') {
+        setLandingMode(resolved);
+      }
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  }, []);
+
+  useEffect(() => {
+    if (landingMode !== '3d') return;
     const onKeyDown = (ev: KeyboardEvent) => {
       const target = ev.target as HTMLElement | null;
       if (
@@ -186,6 +222,7 @@ export const HomeView: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    landingMode,
     cameraMode,
     gamePaused,
     handleEnterGameMode,
@@ -224,13 +261,23 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="w-full flex flex-col bg-[#F4F1EA] text-[#142628] overflow-x-clip">
-      {/* ── ACT I: INTERACTIVE 3D STUDIO FLOORPLAN & PUBG GAME POV ─────────── */}
-      <section
-        aria-label="Studio 3D Interaktif Ahmat Setiadi"
-        className={`relative w-full min-h-[560px] h-[calc(100dvh-64px)] max-h-[920px] overflow-hidden border-b border-[#DDD6C7] bg-[#102224] ${
-          isPlayingPov ? 'md:cursor-none' : ''
-        }`}
-      >
+      {landingMode === 'editorial' ? (
+        <EditorialLandingHero
+          projects={PROJECTS}
+          landingMode={landingMode}
+          onChangeMode={handleChangeLandingMode}
+          onOpenCv={() => setIsCvOpen(true)}
+        />
+      ) : (
+        <>
+          {/* ── ACT I: INTERACTIVE 3D STUDIO FLOORPLAN & PUBG GAME POV ─────────── */}
+          <section
+            data-testid="studio-3d-section"
+            aria-label="Studio 3D Interaktif Ahmat Setiadi"
+            className={`relative w-full min-h-[560px] h-[calc(100dvh-64px)] max-h-[920px] overflow-hidden border-b border-[#DDD6C7] bg-[#102224] ${
+              isPlayingPov ? 'md:cursor-none' : ''
+            }`}
+          >
         {/* Full-bleed Interactive Three.js 3D Studio Canvas (visual 3D kept intact) */}
         <div className="absolute inset-0 z-0">
           <StudioOfficeScene
@@ -567,8 +614,8 @@ export const HomeView: React.FC = () => {
             ═════════════════════════════════════════════════════════════════════ */}
         {cameraMode === 'overview' && (
           <>
-            {/* Top Bar: Clean Unboxed Left Nameplate | Warm Tactile Right Controls */}
-            <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pointer-events-none flex items-start justify-between gap-4">
+            {/* Top Bar: Clean Unboxed Left Nameplate | Mode Switcher & Tactile Right Controls */}
+            <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 pt-3.5 sm:pt-6 pointer-events-none flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-4">
               <motion.div
                 initial={false}
                 animate={{ opacity: 1, y: 0 }}
@@ -583,13 +630,19 @@ export const HomeView: React.FC = () => {
                 </h1>
               </motion.div>
 
-              <div className="pointer-events-auto relative flex items-center gap-2 shrink-0">
+              <div className="pointer-events-auto relative flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+                <LandingModeToggle
+                  mode={landingMode}
+                  onChange={handleChangeLandingMode}
+                  tone="on-dark"
+                />
+
                 <button
                   type="button"
                   data-testid="toggle-minimap-button"
                   onClick={() => setMinimapOpen((prev) => !prev)}
                   aria-expanded={minimapOpen}
-                  className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shadow-md ${
+                  className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shadow-md ${
                     minimapOpen
                       ? 'bg-[#E7D8BE] border-[#D97D54] text-[#142628]'
                       : 'bg-[#FAF8F3]/95 border-[#DDD6C7] text-[#142628] hover:border-[#193A3C]'
@@ -865,10 +918,12 @@ export const HomeView: React.FC = () => {
             </div>
           </>
         )}
-      </section>
+          </section>
 
-      {/* ── ACT II: RINGKASAN PROFIL & POIN NILAI UNTUK HRD / KLIEN ───────── */}
-      <EditorialManifestoStrip onOpenCv={() => setIsCvOpen(true)} />
+          {/* ── ACT II: RINGKASAN PROFIL & POIN NILAI UNTUK HRD / KLIEN ───────── */}
+          <EditorialManifestoStrip onOpenCv={() => setIsCvOpen(true)} />
+        </>
+      )}
 
       {/* ── ACT III: ARSIP STUDI KASUS INTERAKTIF ──────────────────────────── */}
       <InteractiveCaseStudyStage projects={PROJECTS} />

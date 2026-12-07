@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -29,10 +30,10 @@ interface ProjectDetailViewProps {
 }
 
 const HIGHLIGHT_STYLES = [
-  { bg: 'bg-[#EFF6FF]', text: 'text-[#2563EB]', border: 'border-[#DBEAFE]' },
-  { bg: 'bg-[#FFF7ED]', text: 'text-[#EA580C]', border: 'border-[#FFEDD5]' },
-  { bg: 'bg-[#F0FDFA]', text: 'text-[#0D9488]', border: 'border-[#CCFBF1]' },
-  { bg: 'bg-[#EEF2FF]', text: 'text-[#4F46E5]', border: 'border-[#E0E7FF]' },
+  { bg: 'bg-[#DCE8F0]', text: 'text-[#193A3C]', border: 'border-[#C4D6E2]' },
+  { bg: 'bg-[#DCE8E0]', text: 'text-[#193A3C]', border: 'border-[#C2D6C9]' },
+  { bg: 'bg-[#F0DDD0]', text: 'text-[#8C4323]', border: 'border-[#E1C4B1]' },
+  { bg: 'bg-[#ECE3D0]', text: 'text-[#193A3C]', border: 'border-[#D9CCB0]' },
 ];
 
 function renderHighlightIcon(iconName: string, cls: string) {
@@ -101,10 +102,10 @@ const StackedGallery: React.FC<{ images: string[]; alt: string }> = ({
 
     const translateX = offset * 76 + dragInfluence;
     const translateY = absOffset * 14;
-    const rotate = offset * 8;
+    const rotate = offset * 7;
     const scale = offset === 0 ? 1 : 1 - absOffset * 0.12;
     const zIndex = 10 - absOffset;
-    const opacity = absOffset > 2 ? 0 : 1 - absOffset * 0.24;
+    const opacity = absOffset > 2 ? 0 : 1 - absOffset * 0.25;
 
     return {
       transform: `translate(-50%, -50%) translateX(${translateX}%) translateY(${translateY}px) rotate(${rotate}deg) scale(${scale})`,
@@ -117,7 +118,7 @@ const StackedGallery: React.FC<{ images: string[]; alt: string }> = ({
   };
 
   return (
-    <div className="relative w-full h-[380px] sm:h-[480px] md:h-[540px] select-none bg-gradient-to-b from-[#EDF3FF] to-[#F6F8FC] border-b border-[#DCE4F5]">
+    <div className="relative w-full h-[360px] sm:h-[460px] md:h-[520px] select-none bg-[#173235] border-b border-[#1E4044]">
       <div
         className="relative w-full h-full overflow-hidden cursor-grab active:cursor-grabbing touch-pan-y"
         onPointerDown={onPointerDown}
@@ -128,7 +129,7 @@ const StackedGallery: React.FC<{ images: string[]; alt: string }> = ({
         {images.map((src, idx) => (
           <div
             key={idx}
-            className="absolute top-1/2 left-1/2 w-[78%] sm:w-[58%] md:w-[44%] lg:w-[36%] max-w-[440px] aspect-[4/5] rounded-2xl overflow-hidden border border-[#DCE4F5] bg-white shadow-[0_20px_50px_-20px_rgba(30,58,138,0.22)]"
+            className="absolute top-1/2 left-1/2 w-[78%] sm:w-[56%] md:w-[44%] lg:w-[36%] max-w-[440px] aspect-[4/5] rounded-2xl overflow-hidden border border-[#F4F1EA]/18 bg-[#FAF8F3] shadow-[0_24px_56px_-18px_rgba(8,18,20,0.65)]"
             style={getCardStyle(idx)}
             onClick={() => idx !== active && goTo(idx)}
           >
@@ -143,36 +144,42 @@ const StackedGallery: React.FC<{ images: string[]; alt: string }> = ({
         ))}
       </div>
 
-      <button
-        type="button"
-        onClick={prev}
-        aria-label="Gambar sebelumnya"
-        className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-xl bg-white border border-[#E2E8F4] shadow-md flex items-center justify-center text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer"
-      >
-        <ChevronLeft className="w-5 h-5" />
-      </button>
-      <button
-        type="button"
-        onClick={next}
-        aria-label="Gambar berikutnya"
-        className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-xl bg-white border border-[#E2E8F4] shadow-md flex items-center justify-center text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer"
-      >
-        <ChevronRight className="w-5 h-5" />
-      </button>
-
-      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white/95 rounded-xl px-3.5 py-2 border border-[#E2E8F4] shadow-sm">
-        {images.map((_, idx) => (
+      {count > 1 && (
+        <>
           <button
-            key={idx}
             type="button"
-            aria-label={`Buka slide ${idx + 1}`}
-            onClick={() => goTo(idx)}
-            className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
-              idx === active ? 'w-6 bg-[#2563EB]' : 'w-2 bg-[#CBD5E1] hover:bg-[#94A3B8]'
-            }`}
-          />
-        ))}
-      </div>
+            onClick={prev}
+            aria-label="Gambar sebelumnya"
+            className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FAF8F3]/95 border border-[#DDD6C7] shadow-lg flex items-center justify-center text-[#142628] hover:border-[#D97D54] hover:text-[#D97D54] transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={next}
+            aria-label="Gambar berikutnya"
+            className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FAF8F3]/95 border border-[#DDD6C7] shadow-lg flex items-center justify-center text-[#142628] hover:border-[#D97D54] hover:text-[#D97D54] transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+
+          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-[#112628]/90 rounded-xl px-3.5 py-2 border border-[#F4F1EA]/15 shadow-sm">
+            {images.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Buka slide ${idx + 1}`}
+                onClick={() => goTo(idx)}
+                className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                  idx === active
+                    ? 'w-6 bg-[#D97D54]'
+                    : 'w-2 bg-[#A8C2B4]/45 hover:bg-[#F4F1EA]/80'
+                }`}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 };
@@ -188,10 +195,15 @@ const ProjectGallery: React.FC<{ images?: string[] }> = ({ images }) => {
   if (!images || images.length === 0) return null;
 
   return (
-    <section className="mb-16">
-      <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[#0F172A] mb-6">
-        Galeri &amp; Tangkapan Layar
-      </h2>
+    <section className="mb-14">
+      <div className="mb-6">
+        <p className="text-xs font-semibold text-[#D97D54] mb-1">
+          Dokumentasi Antarmuka
+        </p>
+        <h2 className="font-display-arch text-2xl sm:text-3xl font-bold text-[#142628]">
+          Galeri &amp; Tangkapan Layar
+        </h2>
+      </div>
 
       <div className="columns-2 sm:columns-3 lg:columns-4 gap-4 space-y-4">
         {images.map((src, idx) => (
@@ -200,7 +212,7 @@ const ProjectGallery: React.FC<{ images?: string[] }> = ({ images }) => {
             type="button"
             onClick={() => setSelectedImg(src)}
             aria-label={`Perbesar gambar ${idx + 1}`}
-            className="break-inside-avoid block w-full relative overflow-hidden rounded-xl bg-white border border-[#E2E8F4] hover:border-[#2563EB] shadow-xs cursor-zoom-in group transition-colors"
+            className="break-inside-avoid block w-full relative overflow-hidden rounded-xl bg-[#FAF8F3] border border-[#DDD6C7] hover:border-[#193A3C] shadow-xs cursor-zoom-in group transition-colors"
           >
             <img
               src={src}
@@ -220,19 +232,19 @@ const ProjectGallery: React.FC<{ images?: string[] }> = ({ images }) => {
             role="dialog"
             aria-modal="true"
             aria-label="Pratinjau Gambar"
-            className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0F172A]/90 p-4 sm:p-10 cursor-zoom-out"
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#102224]/88 p-4 sm:p-10 cursor-zoom-out"
             onClick={() => setSelectedImg(null)}
           >
             <img
               src={selectedImg}
               alt="Tampilan layar penuh"
               referrerPolicy="no-referrer"
-              className="max-w-full max-h-full object-contain rounded-xl border border-white/20 bg-white"
+              className="max-w-full max-h-full object-contain rounded-xl border border-[#F4F1EA]/20 bg-[#FAF8F3]"
             />
             <button
               type="button"
               aria-label="Tutup pratinjau gambar"
-              className="absolute top-5 right-5 w-11 h-11 rounded-xl bg-white text-[#0F172A] hover:text-[#2563EB] flex items-center justify-center cursor-pointer shadow-lg"
+              className="absolute top-5 right-5 w-11 h-11 rounded-xl bg-[#FAF8F3] border border-[#DDD6C7] text-[#142628] hover:border-[#D97D54] hover:text-[#D97D54] flex items-center justify-center cursor-pointer shadow-lg"
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedImg(null);
@@ -264,40 +276,44 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project })
       : [project.image];
 
   return (
-    <div className="pb-28 w-full bg-[#F6F8FC]">
+    <div className="pb-20 w-full bg-[#F4F1EA] text-[#142628]">
       <StackedGallery images={heroSlides} alt={project.title} />
 
       <div className="px-5 sm:px-8 max-w-4xl mx-auto pt-10 sm:pt-14">
         <Link
           href="/projects"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[#475569] hover:text-[#2563EB] transition-colors mb-8"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[#495C5D] hover:text-[#D97D54] transition-colors mb-8"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           Kembali ke Semua Proyek
         </Link>
 
-        {/* Project Summary Header */}
-        <section className="rounded-2xl bg-white border border-[#E2E8F4] p-6 sm:p-10 mb-12 shadow-[0_14px_40px_-20px_rgba(15,23,42,0.14)]">
-          <p className="text-xs font-semibold text-[#2563EB] mb-2">
+        {/* Project Summary Dossier Card */}
+        <section className="rounded-2xl bg-[#FAF8F3] border border-[#DDD6C7] p-6 sm:p-10 mb-12 shadow-[0_14px_38px_-22px_rgba(20,38,40,0.2)]">
+          <p className="text-xs font-semibold text-[#D97D54] mb-2">
             {project.category} <span aria-hidden="true">·</span> {project.year}
           </p>
-          <h1 className="font-serif-display text-3xl sm:text-5xl font-bold text-[#0F172A] leading-tight mb-8">
+          <h1 className="font-display-arch text-3xl sm:text-5xl font-bold text-[#142628] leading-[1.08] mb-8">
             {project.title}
           </h1>
 
           {/* Clean 3-column metadata table */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 py-6 border-y border-[#E2E8F4] mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 py-6 border-y border-[#DDD6C7] mb-8">
             <div>
-              <span className="text-xs text-[#64748B] block mb-1">Klien</span>
-              <span className="text-sm font-semibold text-[#0F172A]">{project.client}</span>
+              <span className="text-xs text-[#6D7D7E] block mb-1">Klien</span>
+              <span className="text-sm font-semibold text-[#142628]">
+                {project.client}
+              </span>
             </div>
             <div>
-              <span className="text-xs text-[#64748B] block mb-1">Peran</span>
-              <span className="text-sm font-semibold text-[#0F172A]">{project.role}</span>
+              <span className="text-xs text-[#6D7D7E] block mb-1">Peran</span>
+              <span className="text-sm font-semibold text-[#142628]">
+                {project.role}
+              </span>
             </div>
             <div>
-              <span className="text-xs text-[#64748B] block mb-1">Tahun</span>
-              <span className="text-sm font-mono-tabular font-semibold text-[#2563EB]">
+              <span className="text-xs text-[#6D7D7E] block mb-1">Tahun</span>
+              <span className="text-sm font-mono-tabular font-semibold text-[#193A3C]">
                 {project.year}
               </span>
             </div>
@@ -307,51 +323,60 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project })
             <button
               type="button"
               onClick={() => setLiveModal({ isOpen: true, mode: 'live' })}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_18px_-6px_rgba(37,99,235,0.5)]"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#193A3C] text-[#F4F1EA] text-sm font-semibold hover:bg-[#112A2C] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Play className="w-4 h-4" aria-hidden="true" />
+              <Play className="w-4 h-4 text-[#E2A27E]" aria-hidden="true" />
               Tonton Demo
             </button>
             <button
               type="button"
               onClick={() => setLiveModal({ isOpen: true, mode: 'casestudy' })}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] text-sm font-semibold hover:border-[#2563EB] hover:text-[#2563EB] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border border-[#C9C0AE] bg-[#F4F1EA] text-[#142628] text-sm font-semibold hover:border-[#193A3C] hover:bg-white transition-colors cursor-pointer whitespace-nowrap"
             >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              Studi Kasus
+              <BookOpen className="w-4 h-4 text-[#193A3C]" aria-hidden="true" />
+              Ringkasan Studi Kasus
             </button>
           </div>
         </section>
 
         {/* Full Description */}
-        <section className="mb-12 pb-12 border-b border-[#DCE4F5]">
-          <p className="text-base sm:text-lg text-[#334155] leading-relaxed">
+        <section className="mb-12 pb-12 border-b border-[#DDD6C7]">
+          <p className="text-base sm:text-lg text-[#495C5D] leading-relaxed">
             {project.fullDescription}
           </p>
         </section>
 
         {/* Tech Stack — clean unboxed typographic list */}
-        <section className="mb-14 pb-12 border-b border-[#DCE4F5]">
-          <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[#0F172A] mb-4">
+        <section className="mb-14 pb-12 border-b border-[#DDD6C7]">
+          <p className="text-xs font-semibold text-[#D97D54] mb-1">
+            Arsitektur &amp; Perangkat
+          </p>
+          <h2 className="font-display-arch text-2xl sm:text-3xl font-bold text-[#142628] mb-4">
             Teknologi yang Digunakan
           </h2>
-          <p className="font-mono-tabular text-sm font-medium text-[#2563EB] leading-relaxed">
+          <p className="font-mono-tabular text-sm font-medium text-[#193A3C] leading-relaxed">
             {project.techStack.join('  ·  ')}
           </p>
         </section>
 
-        {/* Key Highlights with varied pastel icon surfaces */}
+        {/* Key Highlights with Teal-Sage Senja matte icon tiles */}
         <section className="mb-16">
-          <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[#0F172A] mb-6">
-            Sorotan Utama
-          </h2>
+          <div className="mb-6">
+            <p className="text-xs font-semibold text-[#D97D54] mb-1">
+              Fitur &amp; Kontribusi Kunci
+            </p>
+            <h2 className="font-display-arch text-2xl sm:text-3xl font-bold text-[#142628]">
+              Sorotan Utama
+            </h2>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {project.highlights.map((highlight, idx) => {
               const style = HIGHLIGHT_STYLES[idx % HIGHLIGHT_STYLES.length];
               return (
                 <div
                   key={highlight.title}
-                  className="rounded-2xl bg-white border border-[#E2E8F4] p-6 shadow-xs"
+                  className="rounded-2xl bg-[#FAF8F3] border border-[#DDD6C7] p-6 shadow-xs"
                 >
                   <div className="flex items-center justify-between gap-3 mb-4">
                     <div
@@ -359,14 +384,14 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project })
                     >
                       {renderHighlightIcon(highlight.icon, `w-5 h-5 ${style.text}`)}
                     </div>
-                    <span className={`font-mono-tabular text-xs font-semibold ${style.text}`}>
+                    <span className="font-mono-tabular text-xs font-semibold text-[#6D7D7E]">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                   </div>
-                  <h3 className="font-serif-display text-xl sm:text-2xl font-bold text-[#0F172A] mb-2">
+                  <h3 className="font-display-arch text-xl font-bold text-[#142628] mb-2">
                     {highlight.title}
                   </h3>
-                  <p className="text-sm text-[#475569] leading-relaxed">
+                  <p className="text-sm text-[#495C5D] leading-relaxed">
                     {highlight.description}
                   </p>
                 </div>
@@ -376,6 +401,25 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project })
         </section>
 
         <ProjectGallery images={project.gallery} />
+
+        {/* Closing Contact Link Band */}
+        <section className="rounded-2xl bg-[#173235] text-[#F4F1EA] border border-[#1E4044] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div>
+            <p className="text-xs font-semibold text-[#E2A27E] mb-1">
+              Ingin tahu detail teknisnya?
+            </p>
+            <h2 className="font-display-arch text-xl sm:text-2xl font-bold text-[#F4F1EA]">
+              Diskusikan proyek ini atau kolaborasi baru.
+            </h2>
+          </div>
+          <Link
+            href="/contact"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#D97D54] text-[#142628] text-xs sm:text-sm font-bold hover:bg-[#E2A27E] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          >
+            <span>Hubungi Saya</span>
+            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </section>
       </div>
 
       <LiveSiteModal

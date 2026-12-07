@@ -4,6 +4,8 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildStudioDiorama } from '@/lib/three/studio-builder';
+import { buildWinterAuroraSystem } from '@/lib/three/aurora-system';
+import { computeAuroraAmbientTint } from '@/lib/three/aurora-math';
 import { dampValue, detectSoftwareRendererName } from '@/lib/three/scene-math';
 import {
   AUTO_TOUR_ORDER,
@@ -249,24 +251,24 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
 
     // ── Scene & Studio IBL Environment ───────────────────────────────────────
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090a0f);
-    scene.fog = new THREE.FogExp2(0x090a0f, 0.02);
+    scene.background = new THREE.Color(0x040914);
+    scene.fog = new THREE.FogExp2(0x050e19, 0.014);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
     scene.environmentIntensity = 0.72;
 
-    // ── Camera (Three-Quarter Architectural Isometric View) ──────────────────
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.2, 75);
-    camera.position.set(0.2, 9.9, 12.8);
-    camera.lookAt(0, 0.35, 0.2);
+    // ── Camera (Three-Quarter Architectural Isometric View Framing Aurora Sky) ─
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.2, 120);
+    camera.position.set(0.2, 8.2, 13.5);
+    camera.lookAt(0, 0.85, -0.45);
 
-    // ── Warm/Cool Architectural Studio Lighting (<= 4 shadow/point lights) ───
-    const hemiLight = new THREE.HemisphereLight(0xb8d4ff, 0x1e1824, 1.05);
+    // ── Warm/Cool Arctic Studio Lighting (<= 4 shadow/point lights) ──────────
+    const hemiLight = new THREE.HemisphereLight(0x8be8d8, 0x161b26, 1.05);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff0d4, 2.55);
+    const keyLight = new THREE.DirectionalLight(0xfff0d4, 2.45);
     keyLight.position.set(8.5, 13.5, 8.5);
     keyLight.castShadow = !isSoftwareGl;
     if (!isSoftwareGl) {
@@ -281,8 +283,8 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x6ea8ff, 0.92);
-    rimLight.position.set(-9, 7, -8.5);
+    const rimLight = new THREE.DirectionalLight(0x52e8c0, 1.18);
+    rimLight.position.set(-9, 7.5, -9.5);
     scene.add(rimLight);
 
     const mobileLampLight = new THREE.PointLight(0xffcb80, 3.3, 6.4, 1.6);
@@ -297,9 +299,13 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     loungeGlowLight.position.set(4.5, 1.55, 2.75);
     scene.add(loungeGlowLight);
 
+    // ── Build Winter Aurora Borealis Sky, Curtains & Snowfall ────────────────
+    const aurora = buildWinterAuroraSystem(renderer.getPixelRatio());
+    scene.add(aurora.root);
+
     // ── Build Studio Floorplan Diorama, Character & Companion Drone ──────────
     const maxAniso = isSoftwareGl ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const diorama = buildStudioDiorama(maxAniso);
+    const diorama = buildStudioDiorama(maxAniso, aurora.windowMaterial);
     scene.add(diorama.root);
 
     let lastStepPuffDist = 0;
@@ -588,8 +594,8 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     const ledBlue = new THREE.Color(0x4f8bff);
     const ledMint = new THREE.Color(0x34d399);
     const ledDim = new THREE.Color(0x161b29);
-    const camLookTarget = new THREE.Vector3(0, 0.4, 0.2);
-    const camDesiredPos = new THREE.Vector3(0.2, 9.6, 11.6);
+    const camLookTarget = new THREE.Vector3(0, 0.85, -0.45);
+    const camDesiredPos = new THREE.Vector3(0.2, 8.2, 13.5);
 
     // Software WebGL loop pacing helper (prevents starving headless SwiftShader compositor)
     const gl = renderer.getContext();
@@ -982,8 +988,14 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         beacon.outerRing.scale.setScalar(ringScale);
       });
 
+      // 9b. Animate Winter Aurora Borealis Curtains, Snowfall & Live Sky Bounce Lighting
+      aurora.update(elapsed);
+      const [ar, ag, ab] = computeAuroraAmbientTint(elapsed);
+      rimLight.color.setRGB(ar, ag, ab);
+      hemiLight.color.setRGB(0.42 + ar * 0.48, 0.56 + ag * 0.36, 0.62 + ab * 0.32);
+
       // 10. Smooth Dual-Mode Camera (Architectural Overview <-> PUBG Over-the-Shoulder TPP)
-      const targetFov = currentMode === 'tpp' ? 56 : 36;
+      const targetFov = currentMode === 'tpp' ? 56 : 38;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = dampValue(camera.fov, targetFov, 7, dt);
         camera.updateProjectionMatrix();
@@ -1006,18 +1018,18 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         camLookTarget.z = dampValue(camLookTarget.z, pose.lookZ, 10, dt);
       } else {
         cameraOrbitYaw = dampValue(cameraOrbitYaw, targetCameraOrbitYaw, 7, dt);
-        const radiusZ = 12.8;
-        const desiredX = charState.x * 0.28 + Math.sin(cameraOrbitYaw) * radiusZ;
-        const desiredZ = charState.z * 0.28 + Math.cos(cameraOrbitYaw) * radiusZ;
-        camDesiredPos.set(desiredX, 9.9, desiredZ);
+        const radiusZ = 13.5;
+        const desiredX = charState.x * 0.26 + Math.sin(cameraOrbitYaw) * radiusZ;
+        const desiredZ = charState.z * 0.26 + Math.cos(cameraOrbitYaw) * radiusZ;
+        camDesiredPos.set(desiredX, 8.2, desiredZ);
 
         camera.position.x = dampValue(camera.position.x, camDesiredPos.x, 5.5, dt);
         camera.position.y = dampValue(camera.position.y, camDesiredPos.y, 5.5, dt);
         camera.position.z = dampValue(camera.position.z, camDesiredPos.z, 5.5, dt);
 
-        camLookTarget.x = dampValue(camLookTarget.x, charState.x * 0.36, 6, dt);
-        camLookTarget.y = dampValue(camLookTarget.y, 0.35, 6, dt);
-        camLookTarget.z = dampValue(camLookTarget.z, charState.z * 0.32, 6, dt);
+        camLookTarget.x = dampValue(camLookTarget.x, charState.x * 0.34, 6, dt);
+        camLookTarget.y = dampValue(camLookTarget.y, 0.85, 6, dt);
+        camLookTarget.z = dampValue(camLookTarget.z, charState.z * 0.28 - 0.45, 6, dt);
       }
       camera.lookAt(camLookTarget);
 
@@ -1089,6 +1101,7 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         }
       }
       canvasRef.current = null;
+      aurora.dispose();
       diorama.dispose();
       envTarget.dispose();
       pmrem.dispose();

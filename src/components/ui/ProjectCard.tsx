@@ -2,59 +2,61 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Layers } from 'lucide-react';
+import { ArrowUpRight, Expand, Images, Layers } from 'lucide-react';
 import { Project } from '@/types';
+import { getProjectPreviewFrames } from '@/lib/portfolio-logic';
 
 interface ProjectCardProps {
   project: Project;
   variant?: 'simple' | 'detailed' | 'bento-hero';
   index: number;
   className?: string;
+  onOpenPhotoModal?: (project: Project) => void;
 }
 
-function getCategoryAccent(category: string): {
-  text: string;
-  bar: string;
-  hoverBorder: string;
-  hoverCircle: string;
-  softBg: string;
+function getCategoryStyle(category: string): {
+  tagBg: string;
+  tagText: string;
+  matBg: string;
 } {
   if (category === 'AI / ML') {
     return {
-      text: 'text-[#EA580C]',
-      bar: 'bg-[#F97316]',
-      hoverBorder: 'hover:border-[#F97316]/50',
-      hoverCircle: 'group-hover:bg-[#F97316] group-hover:border-[#F97316] group-hover:text-white',
-      softBg: 'from-[#FFF7ED] to-[#FFEDD5]',
+      tagBg: 'bg-[#F0DDD0]',
+      tagText: 'text-[#8C4323]',
+      matBg: 'bg-[#F0DDD0]/55',
     };
   }
   if (category === 'WEB') {
     return {
-      text: 'text-[#0D9488]',
-      bar: 'bg-[#0D9488]',
-      hoverBorder: 'hover:border-[#0D9488]/50',
-      hoverCircle: 'group-hover:bg-[#0D9488] group-hover:border-[#0D9488] group-hover:text-white',
-      softBg: 'from-[#F0FDFA] to-[#CCFBF1]',
+      tagBg: 'bg-[#DCE8E0]',
+      tagText: 'text-[#193A3C]',
+      matBg: 'bg-[#DCE8E0]/55',
     };
   }
   return {
-    text: 'text-[#2563EB]',
-    bar: 'bg-[#2563EB]',
-    hoverBorder: 'hover:border-[#2563EB]/50',
-    hoverCircle: 'group-hover:bg-[#2563EB] group-hover:border-[#2563EB] group-hover:text-white',
-    softBg: 'from-[#EFF6FF] to-[#DBEAFE]',
+    tagBg: 'bg-[#DCE8F0]',
+    tagText: 'text-[#193A3C]',
+    matBg: 'bg-[#DCE8F0]/55',
   };
 }
 
-const MediaFrame: React.FC<{ project: Project; aspectClass: string; softBg: string }> = ({
+export const ProjectCard: React.FC<ProjectCardProps> = ({
   project,
-  aspectClass,
-  softBg,
+  variant = 'detailed',
+  index,
+  className = '',
+  onOpenPhotoModal,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [imgFailed, setImgFailed] = useState(false);
   const [videoActive, setVideoActive] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+
+  const isHero = variant === 'bento-hero';
+  const aspectClass = isHero ? 'aspect-[16/9]' : 'aspect-[16/10]';
+  const indexLabel = String(index + 1).padStart(2, '0');
+  const style = getCategoryStyle(project.category);
+  const frames = getProjectPreviewFrames(project, 6);
 
   const handleMouseEnter = () => {
     if (!project.previewVideo) return;
@@ -71,9 +73,9 @@ const MediaFrame: React.FC<{ project: Project; aspectClass: string; softBg: stri
     if (videoRef.current) videoRef.current.pause();
   };
 
-  return (
+  const mediaInner = (
     <div
-      className={`relative w-full ${aspectClass} overflow-hidden rounded-xl bg-gradient-to-br ${softBg} border border-[#E2E8F4]/70`}
+      className={`relative w-full ${aspectClass} overflow-hidden rounded-xl ${style.matBg} border border-[#DDD6C7]/75`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -84,16 +86,18 @@ const MediaFrame: React.FC<{ project: Project; aspectClass: string; softBg: stri
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           style={{
             opacity: videoActive && videoReady ? 0 : 1,
             transition: 'opacity 0.35s ease, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
-          <Layers className="w-7 h-7 text-[#2563EB]" strokeWidth={1.5} />
-          <span className="font-serif-display text-lg text-[#0F172A]">{project.title}</span>
+        <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 p-6 text-center">
+          <Layers className="w-7 h-7 text-[#193A3C]" strokeWidth={1.5} />
+          <span className="font-display-arch text-base font-bold text-[#142628]">
+            {project.title}
+          </span>
         </div>
       )}
 
@@ -113,73 +117,104 @@ const MediaFrame: React.FC<{ project: Project; aspectClass: string; softBg: stri
           }}
         />
       )}
+
+      {/* Editorial Index Number (Top-Left) */}
+      <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-md bg-[#FAF8F3]/95 border border-[#DDD6C7] font-mono-tabular text-[11px] font-bold text-[#142628]">
+        {indexLabel}
+      </span>
+
+      {/* Matte Category Label (Top-Right) */}
+      <span
+        className={`absolute top-3 right-3 px-2.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wide ${style.tagBg} ${style.tagText}`}
+      >
+        {project.category}
+      </span>
+
+      {/* Interactive Photo Lightbox Trigger Badge (Bottom-Right) */}
+      {onOpenPhotoModal && (
+        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#173235]/90 text-[#F4F1EA] text-[11px] font-medium shadow-sm group-hover:bg-[#193A3C] transition-colors">
+          {frames.length > 1 ? (
+            <>
+              <Images className="w-3.5 h-3.5 text-[#E2A27E]" aria-hidden="true" />
+              <span>Lihat Foto ({frames.length})</span>
+            </>
+          ) : (
+            <>
+              <Expand className="w-3 h-3 text-[#E2A27E]" aria-hidden="true" />
+              <span>Perbesar</span>
+            </>
+          )}
+        </span>
+      )}
     </div>
   );
-};
-
-export const ProjectCard: React.FC<ProjectCardProps> = ({
-  project,
-  variant = 'detailed',
-  index,
-  className = '',
-}) => {
-  const isHero = variant === 'bento-hero';
-  const aspectClass = isHero ? 'aspect-[16/10]' : 'aspect-[4/3]';
-  const indexLabel = String(index + 1).padStart(2, '0');
-  const accent = getCategoryAccent(project.category);
 
   return (
-    <Link
-      href={`/projects/${project.id}`}
-      className={`group relative flex flex-col rounded-2xl bg-white border border-[#E2E8F4] p-4 sm:p-5 shadow-[0_8px_30px_-18px_rgba(15,23,42,0.14)] hover:shadow-[0_20px_44px_-20px_rgba(37,99,235,0.22)] ${accent.hoverBorder} hover:-translate-y-1 transition-all duration-200 overflow-hidden ${className}`}
+    <article
+      data-testid={`archive-card-${project.id}`}
+      className={`group flex flex-col rounded-2xl bg-[#FAF8F3] border border-[#DDD6C7] p-3.5 sm:p-4 shadow-[0_14px_34px_-22px_rgba(20,38,40,0.2)] hover:border-[#193A3C]/50 hover:-translate-y-1 transition-all duration-200 ${className}`}
     >
-      {/* Crisp top hairline category color signature */}
-      <span
-        aria-hidden="true"
-        className={`absolute inset-x-0 top-0 h-[3px] ${accent.bar} opacity-85 group-hover:opacity-100 transition-opacity`}
-      />
+      {onOpenPhotoModal ? (
+        <button
+          type="button"
+          data-testid={`archive-photo-${project.id}`}
+          onClick={() => onOpenPhotoModal(project)}
+          aria-label={`Buka galeri foto ${project.title}`}
+          className="block w-full text-left cursor-pointer"
+        >
+          {mediaInner}
+        </button>
+      ) : (
+        <Link href={`/projects/${project.id}`} className="block w-full">
+          {mediaInner}
+        </Link>
+      )}
 
-      <MediaFrame project={project} aspectClass={aspectClass} softBg={accent.softBg} />
-
-      <div className="flex flex-col flex-1 pt-5">
-        {/* Clean unboxed metadata row — zero pills */}
-        <div className="flex items-center justify-between gap-3 text-xs text-[#64748B] mb-2.5">
-          <div className="flex items-center gap-2 min-w-0 truncate">
-            <span className={`font-mono-tabular font-semibold ${accent.text}`}>{indexLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate font-medium text-[#334155]">{project.category}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular">{project.year}</span>
-          </div>
-          <span
-            className={`w-8 h-8 rounded-full border border-[#E2E8F4] bg-[#F8FAFC] text-[#475569] flex items-center justify-center transition-all duration-200 shrink-0 ${accent.hoverCircle}`}
-          >
-            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-          </span>
+      <div className="flex flex-col flex-1 pt-4 px-1">
+        {/* Clean Metadata Row */}
+        <div className="flex items-center justify-between gap-2 text-xs text-[#6D7D7E] mb-1.5">
+          <p className="truncate font-medium text-[#495C5D]">
+            {project.client}{' '}
+            <span aria-hidden="true" className="text-[#C9C0AE] mx-1">
+              —
+            </span>
+            <span className="font-mono-tabular text-[#193A3C] font-semibold">
+              {project.year}
+            </span>
+          </p>
         </div>
 
-        <h3
-          className={`font-serif-display font-bold text-[#0F172A] group-hover:text-[#2563EB] transition-colors leading-snug mb-2 ${
-            isHero ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
-          }`}
+        {/* Title + Direct Link */}
+        <Link
+          href={`/projects/${project.id}`}
+          className="group/title flex items-start justify-between gap-2.5 mb-2"
         >
-          {project.title}
-        </h3>
+          <h2 className="font-display-arch text-lg sm:text-[19px] font-bold text-[#142628] group-hover/title:text-[#193A3C] transition-colors leading-snug">
+            {project.title}
+          </h2>
+          <span className="w-7 h-7 rounded-lg border border-[#DDD6C7] bg-[#F4F1EA] text-[#193A3C] group-hover/title:bg-[#193A3C] group-hover/title:border-[#193A3C] group-hover/title:text-[#F4F1EA] flex items-center justify-center transition-colors shrink-0 mt-0.5">
+            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+        </Link>
 
-        <p className="text-sm text-[#475569] leading-relaxed line-clamp-2 mb-4">
+        <p className="text-[13px] sm:text-sm text-[#495C5D] leading-relaxed line-clamp-2 mb-4">
           {project.shortDescription}
         </p>
 
-        {/* Quiet typographic tech summary — no bordered pill clouds */}
-        <div className="mt-auto pt-3 border-t border-[#E2E8F4] flex items-center justify-between gap-3 text-xs text-[#64748B]">
-          <span className="truncate font-mono-tabular text-[11px]">
-            {project.techStack.slice(0, 3).join(' · ')}
+        {/* Bottom Hairline Footer */}
+        <div className="mt-auto pt-3 border-t border-[#E5DFD2] flex items-center justify-between gap-2.5 text-xs">
+          <span className="truncate font-mono-tabular text-[11px] text-[#6D7D7E]">
+            {project.techStack.slice(0, 2).join(' · ')}
           </span>
-          <span className="text-[#0F172A] font-medium shrink-0 whitespace-nowrap">
-            {project.role}
-          </span>
+
+          <Link
+            href={`/projects/${project.id}`}
+            className="text-xs font-semibold text-[#193A3C] hover:text-[#D97D54] transition-colors shrink-0 whitespace-nowrap"
+          >
+            Studi Kasus →
+          </Link>
         </div>
       </div>
-    </Link>
+    </article>
   );
 };

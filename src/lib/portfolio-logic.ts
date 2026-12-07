@@ -2,6 +2,13 @@ import { ContactFormData, Project, SkillItem } from '@/types';
 
 export type ProjectFilterCategory = 'ALL' | 'WEB' | 'MOBILE' | 'UI' | 'AI / ML';
 export type EngineeringDisciplineId = 'ai' | 'mobile' | 'web';
+export type HomeLandingModeValue = '3d' | 'editorial';
+
+export function resolveLandingMode(
+  storedValue: string | null | undefined
+): HomeLandingModeValue {
+  return storedValue === 'editorial' ? 'editorial' : '3d';
+}
 
 export const PROJECT_FILTER_CATEGORIES: ProjectFilterCategory[] = [
   'ALL',

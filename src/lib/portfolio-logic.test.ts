@@ -9,9 +9,18 @@ import {
   filterProjects,
   getProjectPreviewFrames,
   isSkillMatchingDiscipline,
+  resolveLandingMode,
   stepCarouselIndex,
   validateContactForm,
 } from './portfolio-logic';
+
+test('resolveLandingMode defaults to 3d and accepts editorial explicitly', () => {
+  assert.equal(resolveLandingMode('editorial'), 'editorial');
+  assert.equal(resolveLandingMode('3d'), '3d');
+  assert.equal(resolveLandingMode(null), '3d');
+  assert.equal(resolveLandingMode(undefined), '3d');
+  assert.equal(resolveLandingMode('unknown-mode'), '3d');
+});
 
 test('stepCarouselIndex wraps cleanly forward and backward', () => {
   assert.equal(stepCarouselIndex(0, 1, 4), 1);

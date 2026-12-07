@@ -23,6 +23,49 @@ const TECH_STACK_TICKER = [
   'Git & GitHub',
 ];
 
+export const TechStackMarquee: React.FC = () => (
+  <div
+    data-testid="tech-stack-marquee"
+    aria-label="Kumpulan Tech Stack"
+    className="broadcast-ticker-wrap relative w-full bg-[#173235] border-y border-[#1E4044] py-3.5 overflow-hidden select-none"
+  >
+    {/* Subtle edge fades */}
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 z-10 bg-gradient-to-r from-[#173235] to-transparent"
+    />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 z-10 bg-gradient-to-l from-[#173235] to-transparent"
+    />
+
+    <div className="animate-broadcast-marquee">
+      {[0, 1].map((dup) => (
+        <div
+          key={dup}
+          aria-hidden={dup === 1}
+          className="flex items-center gap-6 sm:gap-8 pr-6 sm:pr-8 shrink-0"
+        >
+          {TECH_STACK_TICKER.map((tech) => (
+            <span
+              key={`${dup}-${tech}`}
+              className="inline-flex items-center gap-6 sm:gap-8 whitespace-nowrap"
+            >
+              <span className="font-mono-tabular text-xs sm:text-[13px] font-medium tracking-wide text-[#F4F1EA]">
+                {tech}
+              </span>
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-[#D97D54] shrink-0"
+                aria-hidden="true"
+              />
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 export const EditorialManifestoStrip: React.FC<EditorialManifestoStripProps> = ({
   onOpenCv,
 }) => {
@@ -103,46 +146,7 @@ export const EditorialManifestoStrip: React.FC<EditorialManifestoStripProps> = (
       </div>
 
       {/* Compact Running Tech Stack Ticker Banner */}
-      <div
-        data-testid="tech-stack-marquee"
-        aria-label="Kumpulan Tech Stack"
-        className="broadcast-ticker-wrap relative w-full bg-[#173235] border-y border-[#1E4044] py-3.5 overflow-hidden select-none"
-      >
-        {/* Subtle edge fades */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 z-10 bg-gradient-to-r from-[#173235] to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 z-10 bg-gradient-to-l from-[#173235] to-transparent"
-        />
-
-        <div className="animate-broadcast-marquee">
-          {[0, 1].map((dup) => (
-            <div
-              key={dup}
-              aria-hidden={dup === 1}
-              className="flex items-center gap-6 sm:gap-8 pr-6 sm:pr-8 shrink-0"
-            >
-              {TECH_STACK_TICKER.map((tech) => (
-                <span
-                  key={`${dup}-${tech}`}
-                  className="inline-flex items-center gap-6 sm:gap-8 whitespace-nowrap"
-                >
-                  <span className="font-mono-tabular text-xs sm:text-[13px] font-medium tracking-wide text-[#F4F1EA]">
-                    {tech}
-                  </span>
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#D97D54] shrink-0"
-                    aria-hidden="true"
-                  />
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+      <TechStackMarquee />
     </section>
   );
 };
