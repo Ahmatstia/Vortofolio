@@ -9,7 +9,10 @@ import {
 } from 'lucide-react';
 import { Project } from '@/types';
 import { HomeLandingMode } from '@/components/ui/LandingModeToggle';
-import { TechStackMarquee } from '@/components/home/EditorialManifestoStrip';
+import {
+  ProfileCredentialsMarquee,
+  TechStackMarquee,
+} from '@/components/home/EditorialManifestoStrip';
 import { HeroPortraitScene } from '@/components/three/HeroPortraitScene';
 
 interface EditorialLandingHeroProps {
@@ -17,29 +20,6 @@ interface EditorialLandingHeroProps {
   landingMode: HomeLandingMode;
   onOpenCv: () => void;
 }
-
-const HRD_FACT_LEDGER = [
-  {
-    label: 'Pendidikan',
-    value: 'S1 Teknik Informatika',
-    detail: 'Peminatan Sistem Cerdas (AI)',
-  },
-  {
-    label: 'Karya Terverifikasi',
-    value: '04 Studi Kasus',
-    detail: 'Mobile, Web & Riset CNN',
-  },
-  {
-    label: 'Ketersediaan',
-    value: 'Magang & Full-Time',
-    detail: 'Terbuka untuk Tim & Klien',
-  },
-  {
-    label: 'Domisili',
-    value: 'Padang, Indonesia',
-    detail: 'Siap Remote & Onsite',
-  },
-] as const;
 
 export const EditorialLandingHero: React.FC<EditorialLandingHeroProps> =
   React.memo(function EditorialLandingHero({
@@ -84,9 +64,9 @@ export const EditorialLandingHero: React.FC<EditorialLandingHeroProps> =
           />
         </svg>
 
-        <div className="relative z-10 max-w-[1320px] mx-auto px-5 sm:px-8 pt-5 sm:pt-8 lg:pt-10 pb-8 sm:pb-10">
+        <div className="relative z-10 max-w-[1320px] mx-auto px-5 sm:px-8 pt-5 sm:pt-8 lg:pt-10 pb-8 sm:pb-10 lg:pb-12">
           {/* Main Asymmetric 12-Column Sculptural Exhibition Spread */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-11 items-center pb-7 sm:pb-9 lg:pb-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-11 items-center">
             {/* Left 7 Columns (Desktop) / Second (Mobile): Monumental Typography & Recruiter Value Prop */}
             <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-center items-center text-center lg:items-start lg:text-left">
               <p className="text-xs sm:text-[13px] font-semibold text-[#D97D54] mb-2.5 lg:mb-3.5">
@@ -479,26 +459,13 @@ export const EditorialLandingHero: React.FC<EditorialLandingHeroProps> =
             </div>
           </div>
 
-          {/* Full-Width Architectural HRD Fact Strip (Below Split per Editorial Guidelines) */}
-          <div className="pt-6 border-t border-[#DDD6C7] grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
-            {HRD_FACT_LEDGER.map((item) => (
-              <div key={item.label}>
-                <span className="block text-xs text-[#6D7D7E] mb-1">
-                  {item.label}
-                </span>
-                <span className="block font-display-arch font-mono-tabular text-sm sm:text-[15px] font-bold text-[#142628]">
-                  {item.value}
-                </span>
-                <span className="block text-xs text-[#495C5D] mt-0.5">
-                  {item.detail}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
 
-        {/* Slim Running Tech Stack Ribbon Acting as Editorial Section Divider */}
-        <TechStackMarquee />
+        {/* Counter-Scrolling Dual Kinetic Ribbon: Credentials (Right →) + Tech Stack (Left ←) */}
+        <div className="relative z-10 w-full">
+          <ProfileCredentialsMarquee />
+          <TechStackMarquee />
+        </div>
       </section>
     );
   });

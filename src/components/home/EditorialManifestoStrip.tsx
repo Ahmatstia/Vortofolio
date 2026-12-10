@@ -1,11 +1,45 @@
 'use client';
 
 import React from 'react';
-import { ArrowDownRight, Download } from 'lucide-react';
+import {
+  ArrowDownRight,
+  Briefcase,
+  Download,
+  FolderCheck,
+  GraduationCap,
+  MapPin,
+} from 'lucide-react';
 
 interface EditorialManifestoStripProps {
   onOpenCv: () => void;
 }
+
+const PROFILE_CREDENTIALS_TICKER = [
+  {
+    label: 'Pendidikan',
+    value: 'S1 Teknik Informatika',
+    detail: 'Sistem Cerdas (AI)',
+    icon: GraduationCap,
+  },
+  {
+    label: 'Karya',
+    value: '04 Studi Kasus Terverifikasi',
+    detail: 'Mobile, Web & CNN',
+    icon: FolderCheck,
+  },
+  {
+    label: 'Ketersediaan',
+    value: 'Magang & Full-Time',
+    detail: 'Terbuka untuk Tim & Klien',
+    icon: Briefcase,
+  },
+  {
+    label: 'Domisili',
+    value: 'Padang, Indonesia',
+    detail: 'Siap Remote & Onsite',
+    icon: MapPin,
+  },
+] as const;
 
 const TECH_STACK_TICKER = [
   'Python',
@@ -22,6 +56,67 @@ const TECH_STACK_TICKER = [
   'BeautifulSoup & Selenium',
   'Git & GitHub',
 ];
+
+export const ProfileCredentialsMarquee: React.FC = () => (
+  <div
+    data-testid="profile-credentials-marquee"
+    aria-label="Ringkasan Profil dan Ketersediaan"
+    className="broadcast-ticker-wrap relative w-full bg-[#EAE3D5] border-t border-[#D6CBB8] border-b border-b-[#D97D54]/30 py-3 sm:py-3.5 overflow-hidden select-none"
+  >
+    {/* Soft warm-sand edge fades */}
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 z-10 bg-gradient-to-r from-[#EAE3D5] to-transparent"
+    />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 z-10 bg-gradient-to-l from-[#EAE3D5] to-transparent"
+    />
+
+    <div className="animate-broadcast-marquee-reverse">
+      {[0, 1].map((dup) => (
+        <div
+          key={dup}
+          aria-hidden={dup === 1}
+          className="flex items-center gap-7 sm:gap-9 pr-7 sm:pr-9 shrink-0"
+        >
+          {[0, 1].map((rep) =>
+            PROFILE_CREDENTIALS_TICKER.map((item) => {
+              const Icon = item.icon;
+              return (
+                <span
+                  key={`${dup}-${rep}-${item.label}`}
+                  className="inline-flex items-center gap-7 sm:gap-9 whitespace-nowrap"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Icon
+                      className="w-3.5 h-3.5 text-[#C86B43] shrink-0"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono-tabular text-[10.5px] sm:text-[11px] uppercase tracking-[0.11em] font-semibold text-[#6D7D7E]">
+                      {item.label}
+                    </span>
+                    <span className="font-display-arch text-[13px] sm:text-sm font-bold text-[#142628]">
+                      {item.value}
+                    </span>
+                    <span className="text-xs text-[#495C5D]">
+                      — {item.detail}
+                    </span>
+                  </span>
+                  <span
+                    className="w-1.5 h-1.5 rotate-45 bg-[#D97D54]/85 shrink-0"
+                    aria-hidden="true"
+                  />
+                </span>
+              );
+            })
+          )}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 export const TechStackMarquee: React.FC = () => (
   <div

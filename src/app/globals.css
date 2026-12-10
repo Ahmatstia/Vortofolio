@@ -91,6 +91,15 @@
   }
 }
 
+@keyframes broadcast-marquee-reverse {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .animate-broadcast-marquee {
   display: flex;
   width: max-content;
@@ -98,7 +107,15 @@
   will-change: transform;
 }
 
-.broadcast-ticker-wrap:hover .animate-broadcast-marquee {
+.animate-broadcast-marquee-reverse {
+  display: flex;
+  width: max-content;
+  animation: broadcast-marquee-reverse 38s linear infinite;
+  will-change: transform;
+}
+
+.broadcast-ticker-wrap:hover .animate-broadcast-marquee,
+.broadcast-ticker-wrap:hover .animate-broadcast-marquee-reverse {
   animation-play-state: paused;
 }
 
@@ -106,7 +123,8 @@
   html {
     scroll-behavior: auto;
   }
-  .animate-broadcast-marquee {
+  .animate-broadcast-marquee,
+  .animate-broadcast-marquee-reverse {
     animation: none;
   }
 }
