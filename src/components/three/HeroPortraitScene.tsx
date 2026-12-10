@@ -10,7 +10,13 @@ import {
 } from '@/lib/three/scene-math';
 import {
   clampPortrait,
+  computeBlinkScale,
   computePortraitPoseTargets,
+  IDLE_GAZE_THRESHOLD_MS,
+  IdleGazeState,
+  resolvePortraitGaze,
+  SpringScalarState,
+  stepSpringScalar,
 } from '@/lib/three/portrait-math';
 import { buildPortraitBust } from '@/lib/three/portrait-builder';
 
@@ -315,22 +321,61 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         '(prefers-reduced-motion: reduce)'
       ).matches;
 
+      const makeSpring = (initial: number): SpringScalarState => ({
+        value: initial,
+        velocity: 0,
+      });
+
       const interaction = {
         pointerX: 0,
         pointerY: 0,
+        lastWindowClientX: Number.NaN,
+        lastWindowClientY: Number.NaN,
+        lastPointerActivityMs: performance.now(),
+        gazeMode: 'cursor' as 'cursor' | 'idle',
+        glanceBlinkStartMs: -1,
+        idleState: {
+          active: false,
+          targetX: 0,
+          targetY: 0,
+          tiltBias: 0,
+          nextSwitchMs: 0,
+        } as IdleGazeState,
         dragging: false,
         lastClientX: 0,
         lastClientY: 0,
         dragYaw: 0,
         dragPitch: 0,
-        currentBodyYaw: -0.08,
-        currentHeadYaw: 0,
-        currentHeadPitch: 0,
+        bodyYaw: makeSpring(-0.08),
+        bodyPitch: makeSpring(0),
+        bodyRoll: makeSpring(0),
+        headYaw: makeSpring(0),
+        headPitch: makeSpring(0),
+        headRoll: makeSpring(0),
+        eyeYaw: makeSpring(0),
+        eyePitch: makeSpring(0),
+        browL: makeSpring(0),
+        browR: makeSpring(0),
         currentBreathY: 0,
+        currentBreathX: 0,
       };
 
       const onWindowPointerMove = (e: PointerEvent) => {
         if (interaction.dragging) return;
+        // Ignore sub-pixel resting sensor noise so idle look-around stays calm
+        if (
+          !Number.isNaN(interaction.lastWindowClientX) &&
+          Math.hypot(
+            e.clientX - interaction.lastWindowClientX,
+            e.clientY - interaction.lastWindowClientY
+          ) < 2
+        ) {
+          return;
+        }
+        interaction.lastWindowClientX = e.clientX;
+        interaction.lastWindowClientY = e.clientY;
+        interaction.lastPointerActivityMs = performance.now();
+
         const rect = container.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
         const cx = rect.left + rect.width * 0.5;
@@ -351,6 +396,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         interaction.dragging = true;
         interaction.lastClientX = e.clientX;
         interaction.lastClientY = e.clientY;
+        interaction.lastPointerActivityMs = performance.now();
         setIsDragging(true);
         try {
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -365,6 +411,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         const dy = e.clientY - interaction.lastClientY;
         interaction.lastClientX = e.clientX;
         interaction.lastClientY = e.clientY;
+        interaction.lastPointerActivityMs = performance.now();
         interaction.dragYaw = clampPortrait(
           interaction.dragYaw + dx * 0.0085,
           -0.78,
@@ -380,6 +427,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
       const endDrag = () => {
         if (!interaction.dragging) return;
         interaction.dragging = false;
+        interaction.lastPointerActivityMs = performance.now();
         setIsDragging(false);
       };
 
@@ -491,46 +539,177 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
           interaction.dragPitch = dampValue(interaction.dragPitch, 0, 3.6, dt);
         }
 
+        const resolvedGaze = reducedMotion
+          ? {
+              mode: 'cursor' as const,
+              gazeX: 0,
+              gazeY: 0,
+              tiltBias: 0,
+              glanceDistance: 0,
+              nextIdleState: interaction.idleState,
+            }
+          : resolvePortraitGaze({
+              nowMs: now,
+              lastPointerActivityMs: interaction.lastPointerActivityMs,
+              cursorX: interaction.pointerX,
+              cursorY: interaction.pointerY,
+              dragging: interaction.dragging,
+              idleState: interaction.idleState,
+              thresholdMs: IDLE_GAZE_THRESHOLD_MS,
+            });
+
+        interaction.idleState = resolvedGaze.nextIdleState;
+        if (interaction.gazeMode !== resolvedGaze.mode) {
+          interaction.gazeMode = resolvedGaze.mode;
+          container.setAttribute('data-gaze-mode', resolvedGaze.mode);
+        }
+
+        // Trigger a subtle natural transition blink when turning head across a wide arc
+        if (resolvedGaze.glanceDistance > 0.62) {
+          interaction.glanceBlinkStartMs = now;
+        }
+
+        const isIdleGaze = resolvedGaze.mode === 'idle';
         const targets = computePortraitPoseTargets({
-          pointerX: reducedMotion ? 0 : interaction.pointerX,
-          pointerY: reducedMotion ? 0 : interaction.pointerY,
+          pointerX: resolvedGaze.gazeX,
+          pointerY: resolvedGaze.gazeY,
           dragYaw: interaction.dragYaw,
           dragPitch: interaction.dragPitch,
           activePillarIdx: activePlateRef.current,
           elapsedSec,
+          tiltBias: resolvedGaze.tiltBias,
+          isIdle: isIdleGaze,
         });
 
-        interaction.currentBodyYaw = dampValue(
-          interaction.currentBodyYaw,
-          targets.bodyYaw,
-          6.5,
+        // Layered human biomechanics:
+        // 1) Eyes dart FIRST (fast saccadic spring)
+        // 2) Head turns smoothly with organic inertia & curiosity roll
+        // 3) Shoulders/torso follow gently behind with grounded weight
+        const headStiff = isIdleGaze ? 18 : 48;
+        const headDamp = isIdleGaze ? 7.8 : 12.6;
+        const bodyStiff = isIdleGaze ? 9.5 : 19;
+        const bodyDamp = isIdleGaze ? 6.2 : 8.6;
+        const eyeStiff = isIdleGaze ? 95 : 175;
+        const eyeDamp = isIdleGaze ? 17 : 24;
+
+        interaction.eyeYaw = stepSpringScalar(
+          interaction.eyeYaw,
+          targets.eyeYaw,
+          eyeStiff,
+          eyeDamp,
           dt
         );
-        interaction.currentHeadYaw = dampValue(
-          interaction.currentHeadYaw,
+        interaction.eyePitch = stepSpringScalar(
+          interaction.eyePitch,
+          targets.eyePitch,
+          eyeStiff,
+          eyeDamp,
+          dt
+        );
+
+        interaction.headYaw = stepSpringScalar(
+          interaction.headYaw,
           targets.headYaw,
-          8.5,
+          headStiff,
+          headDamp,
           dt
         );
-        interaction.currentHeadPitch = dampValue(
-          interaction.currentHeadPitch,
+        interaction.headPitch = stepSpringScalar(
+          interaction.headPitch,
           targets.headPitch,
-          8.5,
+          headStiff,
+          headDamp,
           dt
         );
+        interaction.headRoll = stepSpringScalar(
+          interaction.headRoll,
+          targets.headRoll,
+          headStiff * 0.72,
+          headDamp * 0.88,
+          dt
+        );
+
+        interaction.bodyYaw = stepSpringScalar(
+          interaction.bodyYaw,
+          targets.bodyYaw,
+          bodyStiff,
+          bodyDamp,
+          dt
+        );
+        interaction.bodyPitch = stepSpringScalar(
+          interaction.bodyPitch,
+          targets.bodyPitch,
+          bodyStiff,
+          bodyDamp,
+          dt
+        );
+        interaction.bodyRoll = stepSpringScalar(
+          interaction.bodyRoll,
+          targets.bodyRoll,
+          bodyStiff * 0.85,
+          bodyDamp * 0.92,
+          dt
+        );
+
+        interaction.browL = stepSpringScalar(
+          interaction.browL,
+          targets.browLiftL,
+          36,
+          11,
+          dt
+        );
+        interaction.browR = stepSpringScalar(
+          interaction.browR,
+          targets.browLiftR,
+          36,
+          11,
+          dt
+        );
+
         interaction.currentBreathY = dampValue(
           interaction.currentBreathY,
           targets.breathingY,
-          5.0,
+          4.5,
+          dt
+        );
+        interaction.currentBreathX = dampValue(
+          interaction.currentBreathX,
+          targets.breathingX,
+          3.2,
           dt
         );
 
-        bust.bodyGroup.rotation.y = interaction.currentBodyYaw;
+        // Apply multi-axis organic rig transforms
+        bust.bodyGroup.rotation.y = interaction.bodyYaw.value;
+        bust.bodyGroup.rotation.x = interaction.bodyPitch.value;
+        bust.bodyGroup.rotation.z = interaction.bodyRoll.value;
         bust.bodyGroup.position.y = interaction.currentBreathY;
-        bust.headGroup.rotation.y = interaction.currentHeadYaw;
-        bust.headGroup.rotation.x = interaction.currentHeadPitch;
+        bust.bodyGroup.position.x = interaction.currentBreathX;
 
-        const lidRotX = -0.04 - (targets.blinkScaleY - 0.08) * (0.88 / 0.92);
+        bust.headGroup.rotation.y = interaction.headYaw.value;
+        bust.headGroup.rotation.x = interaction.headPitch.value;
+        bust.headGroup.rotation.z = interaction.headRoll.value;
+
+        bust.leftEyeLook.rotation.y = interaction.eyeYaw.value;
+        bust.leftEyeLook.rotation.x = interaction.eyePitch.value;
+        bust.rightEyeLook.rotation.y = interaction.eyeYaw.value;
+        bust.rightEyeLook.rotation.x = interaction.eyePitch.value;
+
+        bust.leftBrow.position.y = interaction.browL.value;
+        bust.rightBrow.position.y = interaction.browR.value;
+
+        // Combine periodic natural double-blink rhythm with gaze-shift transition blink
+        let extraBlinkProgress = 0;
+        if (interaction.glanceBlinkStartMs >= 0) {
+          const blinkElapsed = (now - interaction.glanceBlinkStartMs) / 165;
+          if (blinkElapsed >= 1) {
+            interaction.glanceBlinkStartMs = -1;
+          } else if (blinkElapsed > 0) {
+            extraBlinkProgress = blinkElapsed;
+          }
+        }
+        const blinkScaleY = computeBlinkScale(elapsedSec, extraBlinkProgress);
+        const lidRotX = -0.04 - (blinkScaleY - 0.08) * (0.88 / 0.92);
         bust.leftEyelid.rotation.x = lidRotX;
         bust.rightEyelid.rotation.x = lidRotX;
 
@@ -584,7 +763,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
       document.addEventListener('visibilitychange', onVisibilityChange);
 
       // Paint first frame immediately with poised initial pose, then reveal canvas smoothly over poster
-      bust.bodyGroup.rotation.y = interaction.currentBodyYaw;
+      bust.bodyGroup.rotation.y = interaction.bodyYaw.value;
       renderer.render(scene, camera);
       setCanvasReady(true);
       syncLoopState();
@@ -624,6 +803,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         ref={containerRef}
         data-testid="hero-portrait-canvas"
         data-loop-active="false"
+        data-gaze-mode="cursor"
         data-canvas-ready={canvasReady ? 'true' : 'false'}
         aria-label="Karakter 3D interaktif Ahmat Setiadi — geser untuk memutar sudut pandang"
         className={`relative w-full h-full select-none touch-none bg-[#040507] ${
@@ -650,12 +830,12 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
                 canvasReady ? 'opacity-100' : 'opacity-0'
               }`}
             />
-            {/* Discreet corner tactile hint icon */}
+            {/* Discreet tactile drag hint resting cleanly inside the straight lower-right arch wall */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-5 right-5 z-10 w-8 h-8 rounded-full bg-white/10 border border-white/15 text-[#F4F1EA]/85 flex items-center justify-center"
+              className="pointer-events-none absolute bottom-11 right-3.5 z-10 w-8 h-8 rounded-full bg-[#142628]/70 backdrop-blur-sm border border-[#E2A27E]/30 text-[#F4F1EA]/90 flex items-center justify-center shadow-sm"
             >
-              <Move3d className="w-4 h-4" strokeWidth={1.75} />
+              <Move3d className="w-3.5 h-3.5" strokeWidth={1.75} />
             </div>
           </>
         )}

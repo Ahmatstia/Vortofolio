@@ -5,16 +5,31 @@ export interface PortraitPoseInput {
   dragPitch: number; // radians
   activePillarIdx: number; // 0, 1, 2
   elapsedSec: number;
+  tiltBias?: number; // optional subtle curiosity head-roll bias [-1, 1]
+  isIdle?: boolean;
 }
 
 export interface PortraitPoseTarget {
   headYaw: number;
   headPitch: number;
+  headRoll: number;
   bodyYaw: number;
+  bodyPitch: number;
+  bodyRoll: number;
   breathingY: number;
+  breathingX: number;
+  eyeYaw: number;
+  eyePitch: number;
+  browLiftL: number;
+  browLiftR: number;
   ringTiltX: number;
   ringTiltZ: number;
   blinkScaleY: number;
+}
+
+export interface SpringScalarState {
+  value: number;
+  velocity: number;
 }
 
 export interface SculptedVertex3 {
@@ -28,21 +43,69 @@ export function clampPortrait(value: number, min: number, max: number): number {
 }
 
 /**
- * Natural periodic blink envelope: eyes stay fully open (1.0) most of the time,
- * then execute a crisp ~160ms downward eyelid blink roughly every 4.2 seconds.
+ * Second-order spring-damper integrator with sub-stepping for organic human
+ * inertia: starts smoothly from rest (zero robotic snap), accelerates naturally,
+ * and settles softly without jitter even under variable frame deltas.
  */
-export function computeBlinkScale(elapsedSec: number): number {
+export function stepSpringScalar(
+  state: SpringScalarState,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): SpringScalarState {
+  const clampedDt = clampPortrait(dt, 0.001, 0.06);
+  const subSteps = clampedDt > 0.02 ? 2 : 1;
+  const h = clampedDt / subSteps;
+
+  let value = state.value;
+  let velocity = state.velocity;
+
+  for (let i = 0; i < subSteps; i += 1) {
+    const force = (target - value) * stiffness;
+    const dampForce = velocity * damping;
+    const accel = force - dampForce;
+    velocity += accel * h;
+    value += velocity * h;
+  }
+
+  return { value, velocity };
+}
+
+/**
+ * Natural organic blink envelope: eyes stay open most of the time, execute a
+ * crisp ~160ms blink every ~4.2s, and occasionally perform a lifelike quick
+ * double-blink roughly once every 3 cycles (~12.6s).
+ */
+export function computeBlinkScale(
+  elapsedSec: number,
+  extraBlinkProgress = 0
+): number {
   const cycle = 4.2;
+  const cycleIdx = Math.floor(Math.max(0, elapsedSec) / cycle);
   const phase = ((elapsedSec % cycle) + cycle) % cycle;
   const blinkStart = 3.82;
   const blinkDuration = 0.16;
 
-  if (phase < blinkStart || phase > blinkStart + blinkDuration) {
-    return 1;
+  let closeFactor = 0;
+
+  if (phase >= blinkStart && phase <= blinkStart + blinkDuration) {
+    const t = (phase - blinkStart) / blinkDuration;
+    closeFactor = Math.sin(t * Math.PI);
+  } else if (cycleIdx % 3 === 2) {
+    // Occasional soft follow-up double-blink right after the primary blink
+    const secondStart = 4.02;
+    const secondDuration = 0.14;
+    if (phase >= secondStart && phase <= secondStart + secondDuration) {
+      const t = (phase - secondStart) / secondDuration;
+      closeFactor = Math.sin(t * Math.PI) * 0.86;
+    }
   }
 
-  const t = (phase - blinkStart) / blinkDuration; // 0..1
-  const closeFactor = Math.sin(t * Math.PI); // 0 -> 1 -> 0
+  if (extraBlinkProgress > 0 && extraBlinkProgress < 1) {
+    closeFactor = Math.max(closeFactor, Math.sin(extraBlinkProgress * Math.PI) * 0.92);
+  }
+
   return clampPortrait(1 - closeFactor * 0.92, 0.08, 1);
 }
 
@@ -145,46 +208,245 @@ const PILLAR_STANCES = [
 ] as const;
 
 /**
- * Computes calm, poised recruiter-facing 3D portrait targets from pointer gaze,
- * manual orbit drag, active portfolio pillar, and subtle natural breathing.
+ * Computes lifelike, human-biomechanical 3D portrait targets from gaze direction,
+ * manual orbit drag, active portfolio pillar, natural asymmetric breathing,
+ * curiosity head tilt, eye-lead saccades, and subtle eyebrow micro-expressions.
  */
 export function computePortraitPoseTargets(
   input: PortraitPoseInput
 ): PortraitPoseTarget {
   const px = clampPortrait(input.pointerX, -1, 1);
   const py = clampPortrait(input.pointerY, -1, 1);
+  const t = input.elapsedSec;
   const stance =
     PILLAR_STANCES[input.activePillarIdx] ?? PILLAR_STANCES[0];
 
-  const idleSway = Math.sin(input.elapsedSec * 0.75) * 0.028;
-  const breathingY = Math.sin(input.elapsedSec * 1.45) * 0.012;
+  // Multi-harmonic organic micro-motion (never repeats robotically)
+  const organicYaw =
+    Math.sin(t * 0.53) * 0.022 + Math.sin(t * 1.17 + 1.3) * 0.011;
+  const organicPitch =
+    Math.sin(t * 0.41 + 0.7) * 0.014 + Math.cos(t * 0.97) * 0.007;
+  const organicRoll =
+    Math.sin(t * 0.37 + 2.1) * 0.018 + Math.sin(t * 0.83 + 0.4) * 0.008;
+
+  // Natural asymmetric human breathing (gentle chest expansion + calm exhale pause)
+  const breathRaw = 0.5 + 0.5 * Math.sin(t * 1.35 - Math.PI / 2);
+  const breathCurve = Math.pow(breathRaw, 1.45) * 2 - 1; // [-1, 1]
+  const breathingY = breathCurve * 0.013;
+  const breathingX = Math.sin(t * 0.44 + 0.5) * 0.008;
 
   const clampedDragYaw = clampPortrait(input.dragYaw, -0.78, 0.78);
   const clampedDragPitch = clampPortrait(input.dragPitch, -0.24, 0.26);
 
+  // Shoulders & torso subtly turn, lean, and shift weight with the gaze
   const bodyYaw = clampPortrait(
-    stance.bodyYaw + px * 0.14 + clampedDragYaw + idleSway,
+    stance.bodyYaw + px * 0.14 + clampedDragYaw + organicYaw,
     -0.86,
     0.86
   );
+  const bodyPitch = clampPortrait(
+    py * 0.042 + breathCurve * 0.014 + clampedDragPitch * 0.18,
+    -0.1,
+    0.1
+  );
+  const bodyRoll = clampPortrait(
+    -px * 0.032 + organicRoll * 0.75,
+    -0.08,
+    0.08
+  );
 
-  // Head follows cursor slightly more attentively than shoulders for lifelike presence.
-  // In Three.js (+Z forward, +Y up, +X viewer-right), positive X rotation pitches face DOWN,
-  // matching positive pointerY (cursor below center); negative pointerY pitches face UP.
-  const headYaw = clampPortrait(px * 0.24 + idleSway * 0.65, -0.34, 0.34);
+  // Head follows gaze attentively with natural curiosity tilt (roll) and
+  // subtle counter-nod against breathing so eyes stay organically stabilized.
+  // Three.js +X right-hand rule: negative X tilts face UP, positive tilts DOWN.
+  const tiltBias = clampPortrait(input.tiltBias ?? 0, -1, 1);
+  const headYaw = clampPortrait(
+    px * 0.24 + organicYaw * 0.75,
+    -0.36,
+    0.36
+  );
   const headPitch = clampPortrait(
-    py * 0.15 + clampedDragPitch * 0.45 + Math.sin(input.elapsedSec * 0.55) * 0.014,
-    -0.24,
-    0.24
+    py * 0.15 +
+      clampedDragPitch * 0.45 +
+      organicPitch -
+      breathCurve * 0.007,
+    -0.25,
+    0.25
+  );
+  // Real humans gently tilt their head when looking sideways/upward with curiosity
+  const headRoll = clampPortrait(
+    -px * 0.068 - px * py * 0.035 + tiltBias * 0.055 + organicRoll,
+    -0.14,
+    0.14
+  );
+
+  // Eyes dart slightly ahead of head rotation (saccadic eye-lead)
+  const eyeYaw = clampPortrait(px * 0.19, -0.22, 0.22);
+  const eyePitch = clampPortrait(py * 0.14, -0.16, 0.16);
+
+  // Subtle eyebrow micro-expression: lift gently when looking up or curiously
+  const curiosityBoost =
+    (input.isIdle ? 0.0035 : 0) + Math.max(0, -py) * 0.011 + Math.abs(px) * 0.003;
+  const focusDip = Math.max(0, py) * 0.0035;
+  const browLiftL = clampPortrait(
+    curiosityBoost - focusDip + Math.max(0, px) * 0.0025,
+    -0.005,
+    0.016
+  );
+  const browLiftR = clampPortrait(
+    curiosityBoost - focusDip + Math.max(0, -px) * 0.0035,
+    -0.005,
+    0.018
   );
 
   return {
     headYaw,
     headPitch,
+    headRoll,
     bodyYaw,
+    bodyPitch,
+    bodyRoll,
     breathingY,
+    breathingX,
+    eyeYaw,
+    eyePitch,
+    browLiftL,
+    browLiftR,
     ringTiltX: stance.ringTiltX + py * 0.08,
     ringTiltZ: stance.ringTiltZ - px * 0.08,
-    blinkScaleY: computeBlinkScale(input.elapsedSec),
+    blinkScaleY: computeBlinkScale(t),
   };
 }
+
+export const IDLE_GAZE_THRESHOLD_MS = 2500;
+
+export interface IdleGazeState {
+  active: boolean;
+  targetX: number;
+  targetY: number;
+  tiltBias: number;
+  nextSwitchMs: number;
+}
+
+export interface ResolvePortraitGazeInput {
+  nowMs: number;
+  lastPointerActivityMs: number;
+  cursorX: number;
+  cursorY: number;
+  dragging: boolean;
+  idleState: IdleGazeState;
+  thresholdMs?: number;
+  rand?: () => number;
+}
+
+export interface ResolvedPortraitGaze {
+  mode: 'cursor' | 'idle';
+  gazeX: number;
+  gazeY: number;
+  tiltBias: number;
+  glanceDistance: number;
+  nextIdleState: IdleGazeState;
+}
+
+/**
+ * Selects a lifelike, visually distinct random gaze target, subtle head-tilt
+ * personality bias, and varied hold duration for autonomous idle look-around.
+ */
+export function pickNextIdleGazeTarget(
+  currentX: number,
+  currentY: number,
+  rand: () => number = Math.random
+): { targetX: number; targetY: number; tiltBias: number; holdMs: number } {
+  let bestX = 0;
+  let bestY = 0;
+  let bestDist = -1;
+
+  // ~24% chance to gently glance back near the viewer as if checking in
+  const glanceBack = rand() < 0.24 && Math.hypot(currentX, currentY) > 0.35;
+
+  if (glanceBack) {
+    bestX = (rand() * 2 - 1) * 0.16;
+    bestY = (rand() * 2 - 1) * 0.11;
+  } else {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const candidateX = clampPortrait((rand() * 2 - 1) * 0.88, -0.88, 0.88);
+      const candidateY = clampPortrait(rand() * 1.12 - 0.6, -0.6, 0.52);
+      const dist = Math.hypot(candidateX - currentX, candidateY - currentY);
+      if (dist >= 0.48) {
+        bestX = candidateX;
+        bestY = candidateY;
+        bestDist = dist;
+        break;
+      }
+      if (dist > bestDist) {
+        bestDist = dist;
+        bestX = candidateX;
+        bestY = candidateY;
+      }
+    }
+  }
+
+  // Subtle curiosity head-tilt bias matched organically to each glance
+  const tiltBias = clampPortrait((rand() * 2 - 1) * 0.85, -0.85, 0.85);
+  const holdMs = Math.round(1600 + rand() * 2100);
+  return { targetX: bestX, targetY: bestY, tiltBias, holdMs };
+}
+
+/**
+ * Decides whether the portrait should actively track the user's cursor or
+ * autonomously glance around after the cursor has stayed still for thresholdMs.
+ */
+export function resolvePortraitGaze(
+  input: ResolvePortraitGazeInput
+): ResolvedPortraitGaze {
+  const thresholdMs = input.thresholdMs ?? IDLE_GAZE_THRESHOLD_MS;
+  const rand = input.rand ?? Math.random;
+  const cursorX = clampPortrait(input.cursorX, -1, 1);
+  const cursorY = clampPortrait(input.cursorY, -1, 1);
+
+  if (
+    input.dragging ||
+    input.nowMs - input.lastPointerActivityMs < thresholdMs
+  ) {
+    return {
+      mode: 'cursor',
+      gazeX: cursorX,
+      gazeY: cursorY,
+      tiltBias: 0,
+      glanceDistance: 0,
+      nextIdleState: input.idleState.active
+        ? { ...input.idleState, active: false, tiltBias: 0 }
+        : input.idleState,
+    };
+  }
+
+  if (!input.idleState.active || input.nowMs >= input.idleState.nextSwitchMs) {
+    const prevX = input.idleState.active ? input.idleState.targetX : cursorX;
+    const prevY = input.idleState.active ? input.idleState.targetY : cursorY;
+    const next = pickNextIdleGazeTarget(prevX, prevY, rand);
+    const glanceDistance = Math.hypot(next.targetX - prevX, next.targetY - prevY);
+    return {
+      mode: 'idle',
+      gazeX: next.targetX,
+      gazeY: next.targetY,
+      tiltBias: next.tiltBias,
+      glanceDistance,
+      nextIdleState: {
+        active: true,
+        targetX: next.targetX,
+        targetY: next.targetY,
+        tiltBias: next.tiltBias,
+        nextSwitchMs: input.nowMs + next.holdMs,
+      },
+    };
+  }
+
+  return {
+    mode: 'idle',
+    gazeX: input.idleState.targetX,
+    gazeY: input.idleState.targetY,
+    tiltBias: input.idleState.tiltBias,
+    glanceDistance: 0,
+    nextIdleState: input.idleState,
+  };
+}
+

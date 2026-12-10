@@ -6,6 +6,10 @@ export interface BuiltPortraitRig {
   headGroup: THREE.Group;
   leftEyelid: THREE.Mesh;
   rightEyelid: THREE.Mesh;
+  leftEyeLook: THREE.Group;
+  rightEyeLook: THREE.Group;
+  leftBrow: THREE.Mesh;
+  rightBrow: THREE.Mesh;
   dispose: () => void;
 }
 
@@ -925,31 +929,37 @@ export function buildPortraitBust(anisotropy: number): BuiltPortraitRig {
   }
 
   const eyelids: THREE.Mesh[] = [];
+  const eyeLooks: THREE.Group[] = [];
   for (const dir of [-1, 1]) {
     const eyeGroup = new THREE.Group();
     eyeGroup.position.set(dir * 0.136, 0.025, 0.376);
     eyeGroup.rotation.y = dir * 0.2;
+
+    const eyeLookGroup = new THREE.Group();
 
     const eyeball = new THREE.Mesh(
       trackGeo(new THREE.SphereGeometry(0.052, 22, 18)),
       eyeGlossMat
     );
     eyeball.scale.set(0.92, 0.94, 0.6);
-    eyeGroup.add(eyeball);
+    eyeLookGroup.add(eyeball);
 
     const catchMain = new THREE.Mesh(
       trackGeo(new THREE.SphereGeometry(0.0135, 12, 10)),
       catchlightMat
     );
     catchMain.position.set(0.014, 0.018, 0.03);
-    eyeGroup.add(catchMain);
+    eyeLookGroup.add(catchMain);
 
     const catchSub = new THREE.Mesh(
       trackGeo(new THREE.SphereGeometry(0.0065, 10, 8)),
       catchlightMat
     );
     catchSub.position.set(-0.013, -0.015, 0.031);
-    eyeGroup.add(catchSub);
+    eyeLookGroup.add(catchSub);
+
+    eyeGroup.add(eyeLookGroup);
+    eyeLooks.push(eyeLookGroup);
 
     const lidGeo = trackGeo(
       new THREE.SphereGeometry(
@@ -972,6 +982,7 @@ export function buildPortraitBust(anisotropy: number): BuiltPortraitRig {
     headGroup.add(eyeGroup);
   }
 
+  const brows: THREE.Mesh[] = [];
   for (const dir of [-1, 1]) {
     const lift = dir > 0 ? 0.011 : 0.0;
     const browPts = [
@@ -979,12 +990,12 @@ export function buildPortraitBust(anisotropy: number): BuiltPortraitRig {
       new THREE.Vector3(dir * 0.138, 0.139 + lift, 0.388),
       new THREE.Vector3(dir * 0.214, 0.125 + lift * 0.6, 0.348),
     ];
-    headGroup.add(
-      new THREE.Mesh(
-        trackGeo(createBrowGeometry(browPts, 0.015, 0.008)),
-        browMat
-      )
+    const browMesh = new THREE.Mesh(
+      trackGeo(createBrowGeometry(browPts, 0.015, 0.008)),
+      browMat
     );
+    headGroup.add(browMesh);
+    brows.push(browMesh);
   }
 
   const glassesGroup = new THREE.Group();
@@ -1470,6 +1481,10 @@ export function buildPortraitBust(anisotropy: number): BuiltPortraitRig {
     headGroup,
     leftEyelid: eyelids[0],
     rightEyelid: eyelids[1],
+    leftEyeLook: eyeLooks[0],
+    rightEyeLook: eyeLooks[1],
+    leftBrow: brows[0],
+    rightBrow: brows[1],
     dispose: () => {
       disposables.geometries.forEach((g) => g.dispose());
       disposables.materials.forEach((m) => m.dispose());
