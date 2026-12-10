@@ -44,12 +44,12 @@ export const LandingModeToggle: React.FC<LandingModeToggleProps> = ({
         aria-pressed={mode === 'editorial'}
         aria-label="Tampilan Beranda"
         title="Tampilan Beranda"
-        className={`w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54] ${
+        className={`w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54] ${
           mode === 'editorial' ? activeClasses : inactiveClasses
         }`}
       >
         <Layers
-          className={`w-[18px] h-[18px] ${
+          className={`w-[17px] h-[17px] ${
             mode === 'editorial' && tone === 'on-light' ? 'text-[#E2A27E]' : ''
           }`}
           strokeWidth={1.9}
@@ -64,12 +64,12 @@ export const LandingModeToggle: React.FC<LandingModeToggleProps> = ({
         aria-pressed={mode === '3d'}
         aria-label="Tampilan 3D"
         title="Tampilan 3D"
-        className={`w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54] ${
+        className={`w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54] ${
           mode === '3d' ? activeClasses : inactiveClasses
         }`}
       >
         <Box
-          className={`w-[18px] h-[18px] ${
+          className={`w-[17px] h-[17px] ${
             mode === '3d'
               ? tone === 'on-dark'
                 ? 'text-[#D97D54]'

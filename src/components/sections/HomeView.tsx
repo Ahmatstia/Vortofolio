@@ -41,13 +41,7 @@ import { EditorialManifestoStrip } from '@/components/home/EditorialManifestoStr
 import { EditorialLandingHero } from '@/components/home/EditorialLandingHero';
 import { InteractiveCaseStudyStage } from '@/components/home/InteractiveCaseStudyStage';
 import { StudioClosingFolio } from '@/components/home/StudioClosingFolio';
-import {
-  HomeLandingMode,
-  LandingModeToggle,
-} from '@/components/ui/LandingModeToggle';
-import { resolveLandingMode } from '@/lib/portfolio-logic';
-
-const LANDING_MODE_STORAGE_KEY = 'ahmtstia-home-mode';
+import { useHomeLandingMode } from '@/components/providers/HomeLandingModeProvider';
 
 const COMPASS_TICKS = [
   { deg: 0, label: 'U' },
@@ -64,7 +58,7 @@ export const HomeView: React.FC = () => {
   const router = useRouter();
   const sceneRef = useRef<StudioSceneHandle>(null);
 
-  const [landingMode, setLandingMode] = useState<HomeLandingMode>('editorial');
+  const { landingMode } = useHomeLandingMode();
   const [hasActivated3d, setHasActivated3d] = useState<boolean>(false);
   const [activeZoneId, setActiveZoneId] = useState<StudioZoneId>('lobby');
   const [cameraMode, setCameraMode] = useState<StudioCameraMode>('overview');
@@ -140,38 +134,22 @@ export const HomeView: React.FC = () => {
     router.push(activeZone.ctaHref);
   }, [activeZone.ctaHref, router]);
 
-  const handleChangeLandingMode = useCallback((nextMode: HomeLandingMode) => {
-    if (nextMode === 'editorial') {
+  useEffect(() => {
+    if (landingMode === '3d') {
+      setHasActivated3d(true);
+    } else {
       sceneRef.current?.exitPointerLock();
       setGamePaused(false);
       setCameraMode('overview');
       setMinimapOpen(false);
       setInfoDrawerOpen(false);
-    } else {
-      setHasActivated3d(true);
     }
-    setLandingMode(nextMode);
-    try {
-      window.sessionStorage.setItem(LANDING_MODE_STORAGE_KEY, nextMode);
-    } catch {
-      // Ignore storage failures in restricted contexts
-    }
-  }, []);
+  }, [landingMode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (window.innerWidth < 768) {
       setDockOpen(false);
-    }
-    try {
-      const saved = window.sessionStorage.getItem(LANDING_MODE_STORAGE_KEY);
-      const resolved = resolveLandingMode(saved);
-      if (resolved === '3d') {
-        setHasActivated3d(true);
-        setLandingMode('3d');
-      }
-    } catch {
-      // Ignore storage failures in restricted contexts
     }
   }, []);
 
@@ -284,14 +262,16 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="w-full flex flex-col bg-[#F4F1EA] text-[#142628] overflow-x-clip">
-      {!is3dMode && (
+      <div
+        className={is3dMode ? 'hidden' : 'block'}
+        aria-hidden={is3dMode}
+      >
         <EditorialLandingHero
           projects={PROJECTS}
           landingMode={landingMode}
-          onChangeMode={handleChangeLandingMode}
           onOpenCv={handleOpenCv}
         />
-      )}
+      </div>
 
       {/* ── ACT I: INTERACTIVE 3D STUDIO FLOORPLAN & PUBG GAME POV ─────────── */}
       {/* Lazily mounted on first 3D visit, then kept warm & loop-paused when hidden */}
@@ -658,12 +638,7 @@ export const HomeView: React.FC = () => {
                 </h1>
               </motion.div>
 
-              <div className="pointer-events-auto relative flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
-                <LandingModeToggle
-                  mode={landingMode}
-                  onChange={handleChangeLandingMode}
-                  tone="on-dark"
-                />
+              <div className="pointer-events-auto relative flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
 
                 <button
                   type="button"

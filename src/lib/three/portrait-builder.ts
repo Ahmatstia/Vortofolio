@@ -60,7 +60,7 @@ function createHairStrandTextures(anisotropy: number): {
   albedo: THREE.CanvasTexture;
   bump: THREE.CanvasTexture;
 } {
-  const size = 512;
+  const size = 256;
 
   const albedoCanvas = document.createElement('canvas');
   albedoCanvas.width = size;
@@ -90,11 +90,11 @@ function createHairStrandTextures(anisotropy: number): {
     return seed / 4294967296;
   };
 
-  // Paint ~520 fine directional hair fibers with organic gentle wave
-  for (let i = 0; i < 520; i++) {
+  // Paint ~280 fine directional hair fibers with organic gentle wave
+  for (let i = 0; i < 280; i++) {
     const x = rand() * size;
-    const width = 0.6 + rand() * 1.7;
-    const waveAmp = (rand() - 0.5) * 4.5;
+    const width = 0.5 + rand() * 1.1;
+    const waveAmp = (rand() - 0.5) * 2.5;
     const bright = rand();
 
     if (bright > 0.82) {

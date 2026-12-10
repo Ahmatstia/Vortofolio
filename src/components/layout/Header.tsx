@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { LandingModeToggle } from '@/components/ui/LandingModeToggle';
+import { useHomeLandingMode } from '@/components/providers/HomeLandingModeProvider';
 
 const NAV_LINKS = [
   { label: 'Beranda', href: '/', matchPrefix: false },
@@ -15,7 +17,9 @@ const NAV_LINKS = [
 
 export const Header: React.FC = () => {
   const pathname = usePathname();
+  const { landingMode, setLandingMode } = useHomeLandingMode();
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const isHomePage = pathname === '/';
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -35,7 +39,7 @@ export const Header: React.FC = () => {
   return (
     <>
       <header className="sticky top-0 w-full z-40 bg-[#F4F1EA] border-b border-[#DDD6C7]">
-        <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-8 px-5 sm:px-8 h-16">
+        <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-4 sm:gap-8 px-5 sm:px-8 h-16">
           {/* Zone 1: Single-line Architectural Brand Wordmark */}
           <Link
             href="/"
@@ -70,11 +74,19 @@ export const Header: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: Desktop Primary Action | Mobile Sidebar Trigger */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Home View Switcher + Desktop Primary Action | Mobile Sidebar Trigger */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {isHomePage && (
+              <LandingModeToggle
+                mode={landingMode}
+                onChange={setLandingMode}
+                tone="on-light"
+              />
+            )}
+
             <Link
               href="/contact"
-              className="hidden md:inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#193A3C] text-[#F4F1EA] text-sm font-semibold hover:bg-[#112A2C] transition-colors duration-200 whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#193A3C] text-[#F4F1EA] text-sm font-semibold hover:bg-[#112A2C] transition-colors duration-200 whitespace-nowrap shrink-0"
             >
               Mulai Diskusi
             </Link>

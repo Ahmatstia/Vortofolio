@@ -6,6 +6,7 @@ import {
 } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
+import { HomeLandingModeProvider } from '@/components/providers/HomeLandingModeProvider';
 import { cn } from '@/lib/utils';
 
 const bricolage = Bricolage_Grotesque({
@@ -73,8 +74,10 @@ export default function RootLayout({
       className={cn(bricolage.variable, jakarta.variable, jetbrains.variable)}
     >
       <body className="bg-[#F4F1EA] text-[#142628] antialiased min-h-screen flex flex-col selection:bg-[#193A3C]/15 selection:text-[#142628]">
-        <Header />
-        <main className="flex-1 flex flex-col w-full">{children}</main>
+        <HomeLandingModeProvider>
+          <Header />
+          <main className="flex-1 flex flex-col w-full">{children}</main>
+        </HomeLandingModeProvider>
       </body>
     </html>
   );

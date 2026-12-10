@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Move3d } from 'lucide-react';
 import {
   computeAdaptivePixelRatio,
@@ -18,6 +17,46 @@ import { buildPortraitBust } from '@/lib/three/portrait-builder';
 interface HeroPortraitSceneProps {
   activePlateIdx: number;
   active?: boolean;
+}
+
+/**
+ * Generates an ultra-lightweight (<1ms) equirectangular studio reflection map
+ * with a warm overhead softbox and subtle side fill cards so glasses lenses,
+ * hair sheen, and the brushed-brass tie bar catch crisp highlights immediately
+ * without blocking startup on a heavy RoomEnvironment PMREM cubemap pass.
+ */
+function createFastStudioEnvTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, '#fff7ea');
+  grad.addColorStop(0.22, '#7d8794');
+  grad.addColorStop(0.55, '#1d222b');
+  grad.addColorStop(1, '#090b0f');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 64);
+
+  // Soft overhead studio softbox highlight
+  const softbox = ctx.createRadialGradient(64, 10, 2, 64, 10, 28);
+  softbox.addColorStop(0, 'rgba(255, 250, 240, 0.95)');
+  softbox.addColorStop(1, 'rgba(255, 250, 240, 0)');
+  ctx.fillStyle = softbox;
+  ctx.fillRect(0, 0, 128, 64);
+
+  // Cool & warm rim bounce panels
+  ctx.fillStyle = 'rgba(203, 224, 242, 0.38)';
+  ctx.fillRect(10, 18, 18, 16);
+  ctx.fillStyle = 'rgba(243, 212, 180, 0.34)';
+  ctx.fillRect(100, 20, 18, 16);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /**
@@ -135,7 +174,9 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
     const canvasMountRef = useRef<HTMLDivElement>(null);
     const activePlateRef = useRef<number>(activePlateIdx);
     const activePropRef = useRef<boolean>(active);
+    const syncLoopRef = useRef<(() => void) | null>(null);
     const [webglUnavailable, setWebglUnavailable] = useState(false);
+    const [canvasReady, setCanvasReady] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
 
     useEffect(() => {
@@ -144,6 +185,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
 
     useEffect(() => {
       activePropRef.current = active;
+      syncLoopRef.current?.();
     }, [active]);
 
     useEffect(() => {
@@ -151,35 +193,29 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
       const mount = canvasMountRef.current;
       if (!container || !mount) return;
 
-      // Detect software WebGL via GPU renderer string (never user-agent)
-      let isSoftwareGl = false;
-      try {
-        const probeCanvas = document.createElement('canvas');
-        const gl = probeCanvas.getContext('webgl2');
-        if (!gl) {
-          setWebglUnavailable(true);
-          return;
-        }
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param) || '');
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        isSoftwareGl = detectSoftwareRendererName(gpu);
-      } catch {
-        setWebglUnavailable(true);
-        return;
-      }
-
+      // Single WebGLRenderer creation (avoids slow double context creation on startup)
       let renderer: THREE.WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({
-          antialias: !isSoftwareGl,
+          antialias: true,
           powerPreference: 'high-performance',
           alpha: false,
         });
       } catch {
         setWebglUnavailable(true);
         return;
+      }
+
+      // Detect software WebGL via GPU renderer string directly on the active context
+      let isSoftwareGl = false;
+      try {
+        const gl = renderer.getContext();
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param) || '');
+        isSoftwareGl = detectSoftwareRendererName(gpu);
+      } catch {
+        isSoftwareGl = false;
       }
 
       const initWidth = Math.max(container.clientWidth, 240);
@@ -209,11 +245,9 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
       const backdropTex = createBlackSpotlightBackdropTexture();
       scene.background = backdropTex;
 
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
-      scene.environment = envTarget.texture;
-      scene.environmentIntensity = 0.42;
-      pmremGenerator.dispose();
+      const envTex = createFastStudioEnvTexture();
+      scene.environment = envTex;
+      scene.environmentIntensity = 0.52;
 
       const camera = new THREE.PerspectiveCamera(
         29,
@@ -275,10 +309,6 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
       const bust = buildPortraitBust(maxAniso);
       bust.root.position.set(0, -0.08, 0);
       scene.add(bust.root);
-
-      if (!isSoftwareGl) {
-        renderer.compile(scene, camera);
-      }
 
       // ── Interactive Gaze & Drag State (Mutable Refs, Zero React Churn) ─────
       const reducedMotion = window.matchMedia(
@@ -377,12 +407,12 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         onContextRestored
       );
 
-      // ── Resize Handling ────────────────────────────────────────────────────
-      const resizeObserver = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        const w = Math.max(Math.round(entry.contentRect.width), 200);
-        const h = Math.max(Math.round(entry.contentRect.height), 240);
+      // ── Resize Handling (ignore 0x0 while hidden in 3D Studio mode so GPU buffers stay warm) ──
+      const syncSize = () => {
+        if (!activePropRef.current) return;
+        const w = Math.round(container.clientWidth);
+        const h = Math.round(container.clientHeight);
+        if (w < 80 || h < 80) return;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(
@@ -394,6 +424,15 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         );
         renderer.setSize(w, h, false);
         renderer.render(scene, camera);
+      };
+
+      const resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry || !activePropRef.current) return;
+        const w = Math.round(entry.contentRect.width);
+        const h = Math.round(entry.contentRect.height);
+        if (w < 80 || h < 80) return;
+        syncSize();
       });
       resizeObserver.observe(container);
 
@@ -523,11 +562,14 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
           isIntersecting &&
           document.visibilityState === 'visible';
         if (shouldRun) {
+          syncSize();
           startLoop();
         } else {
           stopLoop();
         }
       };
+
+      syncLoopRef.current = syncLoopState;
 
       const intersectionObserver = new IntersectionObserver(
         (entries) => {
@@ -541,11 +583,15 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
       const onVisibilityChange = () => syncLoopState();
       document.addEventListener('visibilitychange', onVisibilityChange);
 
+      // Paint first frame immediately with poised initial pose, then reveal canvas smoothly over poster
+      bust.bodyGroup.rotation.y = interaction.currentBodyYaw;
       renderer.render(scene, camera);
+      setCanvasReady(true);
       syncLoopState();
 
       return () => {
         disposed = true;
+        syncLoopRef.current = null;
         stopLoop();
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('pointermove', onWindowPointerMove);
@@ -567,7 +613,7 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         lightCone.geometry.dispose();
         lightCone.material.dispose();
         backdropTex.dispose();
-        envTarget.dispose();
+        envTex.dispose();
         renderer.dispose();
         mount.innerHTML = '';
       };
@@ -578,14 +624,32 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
         ref={containerRef}
         data-testid="hero-portrait-canvas"
         data-loop-active="false"
+        data-canvas-ready={canvasReady ? 'true' : 'false'}
         aria-label="Karakter 3D interaktif Ahmat Setiadi — geser untuk memutar sudut pandang"
-        className={`relative w-full h-full select-none touch-none ${
+        className={`relative w-full h-full select-none touch-none bg-[#040507] ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
-        {!webglUnavailable ? (
+        {/* Instant-paint studio poster eliminates any black flash during initial page reload/hydration */}
+        <img
+          src="/assets/hero-3d-poster.png"
+          alt="Karakter 3D Ahmat Setiadi"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+          referrerPolicy="no-referrer"
+          aria-hidden={canvasReady && !webglUnavailable}
+          className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center"
+        />
+
+        {!webglUnavailable && (
           <>
-            <div ref={canvasMountRef} className="absolute inset-0" />
+            <div
+              ref={canvasMountRef}
+              className={`absolute inset-0 transition-opacity duration-200 ease-out ${
+                canvasReady ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
             {/* Discreet corner tactile hint icon */}
             <div
               aria-hidden="true"
@@ -594,13 +658,6 @@ export const HeroPortraitScene: React.FC<HeroPortraitSceneProps> = React.memo(
               <Move3d className="w-4 h-4" strokeWidth={1.75} />
             </div>
           </>
-        ) : (
-          <img
-            src="/assets/aistudio/1_31b1af58.png"
-            alt="Potret Ahmat Setiadi"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-top bg-[#050608]"
-          />
         )}
       </div>
     );
