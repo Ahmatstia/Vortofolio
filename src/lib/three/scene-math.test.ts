@@ -9,6 +9,7 @@ import {
   computeFibonacciSpherePoints,
   dampValue,
   detectSoftwareRendererName,
+  shouldApplyStudioResize,
   shouldEmitStudioSnapshot,
 } from './scene-math';
 
@@ -68,6 +69,64 @@ test('shouldEmitStudioSnapshot suppresses idle telemetry churn while firing on z
       emitIntervalMs: 50,
     }),
     true
+  );
+});
+
+test('shouldApplyStudioResize ignores mobile address-bar height jitter while honoring real resizes', () => {
+  // Address bar collapse/expand on mobile (~64px height-only change) should NOT trigger WebGL buffer wipe
+  assert.equal(
+    shouldApplyStudioResize({
+      prevWidth: 390,
+      prevHeight: 720,
+      nextWidth: 390,
+      nextHeight: 784,
+      isMobileViewport: true,
+    }),
+    false
+  );
+  // Orientation change (width changes) on mobile MUST resize
+  assert.equal(
+    shouldApplyStudioResize({
+      prevWidth: 390,
+      prevHeight: 720,
+      nextWidth: 844,
+      nextHeight: 326,
+      isMobileViewport: true,
+    }),
+    true
+  );
+  // Major height change (>=140px) on mobile MUST resize
+  assert.equal(
+    shouldApplyStudioResize({
+      prevWidth: 390,
+      prevHeight: 560,
+      nextWidth: 390,
+      nextHeight: 760,
+      isMobileViewport: true,
+    }),
+    true
+  );
+  // Desktop height change always resizes
+  assert.equal(
+    shouldApplyStudioResize({
+      prevWidth: 1440,
+      prevHeight: 800,
+      nextWidth: 1440,
+      nextHeight: 840,
+      isMobileViewport: false,
+    }),
+    true
+  );
+  // Invalid 0x0 dimensions while hidden never resize
+  assert.equal(
+    shouldApplyStudioResize({
+      prevWidth: 390,
+      prevHeight: 720,
+      nextWidth: 0,
+      nextHeight: 0,
+      isMobileViewport: true,
+    }),
+    false
   );
 });
 

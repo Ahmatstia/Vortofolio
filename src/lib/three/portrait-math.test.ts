@@ -68,3 +68,44 @@ test('computePortraitPoseTargets clamps extreme drags and shifts gracefully per 
   assert.notEqual(p0.bodyYaw, p1.bodyYaw);
   assert.notEqual(p0.ringTiltZ, p1.ringTiltZ);
 });
+
+test('computePortraitPoseTargets tracks cursor naturally along both horizontal and vertical axes', () => {
+  const lookUp = computePortraitPoseTargets({
+    pointerX: 0,
+    pointerY: -1,
+    dragYaw: 0,
+    dragPitch: 0,
+    activePillarIdx: 0,
+    elapsedSec: 0,
+  });
+  const lookDown = computePortraitPoseTargets({
+    pointerX: 0,
+    pointerY: 1,
+    dragYaw: 0,
+    dragPitch: 0,
+    activePillarIdx: 0,
+    elapsedSec: 0,
+  });
+  // Three.js +X right-hand rule: negative X rotation tilts face UP, positive tilts face DOWN
+  assert.ok(lookUp.headPitch < -0.1, `Expected negative headPitch when cursor is above, got ${lookUp.headPitch}`);
+  assert.ok(lookDown.headPitch > 0.1, `Expected positive headPitch when cursor is below, got ${lookDown.headPitch}`);
+
+  const lookLeft = computePortraitPoseTargets({
+    pointerX: -1,
+    pointerY: 0,
+    dragYaw: 0,
+    dragPitch: 0,
+    activePillarIdx: 0,
+    elapsedSec: 0,
+  });
+  const lookRight = computePortraitPoseTargets({
+    pointerX: 1,
+    pointerY: 0,
+    dragYaw: 0,
+    dragPitch: 0,
+    activePillarIdx: 0,
+    elapsedSec: 0,
+  });
+  assert.ok(lookLeft.headYaw < -0.15, `Expected negative headYaw when cursor is left, got ${lookLeft.headYaw}`);
+  assert.ok(lookRight.headYaw > 0.15, `Expected positive headYaw when cursor is right, got ${lookRight.headYaw}`);
+});

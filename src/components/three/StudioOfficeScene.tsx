@@ -10,6 +10,7 @@ import {
   computeAdaptivePixelRatio,
   dampValue,
   detectSoftwareRendererName,
+  shouldApplyStudioResize,
   shouldEmitStudioSnapshot,
 } from '@/lib/three/scene-math';
 import {
@@ -216,39 +217,33 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
 
-      // Detect software WebGL (SwiftShader/llvmpipe) to optimize anti-aliasing, shadows & loop pacing
-      let isSoftwareGl = false;
-      try {
-        const probeCanvas = document.createElement('canvas');
-        const probeGl = (probeCanvas.getContext('webgl2') ||
-          probeCanvas.getContext('webgl') ||
-          probeCanvas.getContext('experimental-webgl')) as
-          | WebGLRenderingContext
-          | WebGL2RenderingContext
-          | null;
-        if (probeGl) {
-          const ext = probeGl.getExtension('WEBGL_debug_renderer_info');
-          if (ext) {
-            const rendererName = String(probeGl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
-            isSoftwareGl = detectSoftwareRendererName(rendererName);
-          }
-          probeGl.getExtension('WEBGL_lose_context')?.loseContext();
-        }
-      } catch {
-        isSoftwareGl = false;
-      }
+      const isMobileTouch =
+        window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
 
-      // ── Renderer ─────────────────────────────────────────────────────────────
+      // ── Single-Context Renderer (preserveDrawingBuffer on mobile stops iOS/Android scroll-compositor flashes) ─
       let renderer: THREE.WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({
-          antialias: !isSoftwareGl,
+          antialias: true,
           powerPreference: 'high-performance',
           alpha: false,
+          preserveDrawingBuffer: isMobileTouch,
         });
       } catch {
         outer.dataset.sceneReady = 'fallback';
         return;
+      }
+
+      let isSoftwareGl = false;
+      try {
+        const ctx = renderer.getContext();
+        const ext = ctx.getExtension('WEBGL_debug_renderer_info');
+        if (ext) {
+          const rendererName = String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+          isSoftwareGl = detectSoftwareRendererName(rendererName);
+        }
+      } catch {
+        isSoftwareGl = false;
       }
 
       const initialPixelRatio = computeAdaptivePixelRatio(
@@ -271,6 +266,8 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
       renderer.domElement.style.height = '100%';
       renderer.domElement.style.cursor = 'pointer';
       renderer.domElement.style.touchAction = 'pan-y';
+      renderer.domElement.style.transform = 'translateZ(0)';
+      renderer.domElement.style.backfaceVisibility = 'hidden';
       canvasRef.current = renderer.domElement;
       container.appendChild(renderer.domElement);
 
@@ -571,9 +568,23 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         }
         return;
       }
-      if (Math.hypot(ev.clientX - pointerDownX, ev.clientY - pointerDownY) > 5) {
+      const totalDx = ev.clientX - pointerDownX;
+      const totalDy = ev.clientY - pointerDownY;
+      // On touch in Overview mode, ignore vertical page-scroll swipes so camera never jitters during scroll
+      if (ev.pointerType === 'touch') {
+        if (Math.abs(totalDx) > Math.abs(totalDy) * 1.35 && Math.abs(totalDx) > 10) {
+          targetCameraOrbitYaw = Math.max(-0.42, Math.min(0.42, targetCameraOrbitYaw - dx * 0.0032));
+        }
+        return;
+      }
+      if (Math.hypot(totalDx, totalDy) > 5) {
         targetCameraOrbitYaw = Math.max(-0.42, Math.min(0.42, targetCameraOrbitYaw - dx * 0.0032));
       }
+    };
+
+    const onPointerCancel = () => {
+      // Browser took over gesture (e.g. mobile vertical scroll) — abort drag cleanly without floor click
+      isDragging = false;
     };
 
     const onPointerUp = (ev: PointerEvent) => {
@@ -598,22 +609,45 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
       }
     };
 
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      stopLoop();
+    };
+    const onContextRestored = () => {
+      renderer.render(scene, camera);
+      syncLoop();
+    };
+
     document.addEventListener('pointerlockchange', onPointerLockChange);
     document.addEventListener('pointerlockerror', onPointerLockError);
     window.addEventListener('mousemove', onMouseMove);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
 
-    // Resize observer (ignores 0x0 while hidden in Ringkas mode so GPU buffers stay warm)
+    // Resize observer: ignores 0x0 while hidden AND mobile address-bar jitter during scroll;
+    // synchronously re-renders immediately after setSize so a cleared drawing buffer is never painted!
     let lastRenderWidth = width;
     let lastRenderHeight = height;
     const handleResize = () => {
       if (!container || !activeRef.current) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      if (w < 2 || h < 2) return;
+      const w = Math.round(container.clientWidth);
+      const h = Math.round(container.clientHeight);
+      const isNarrowViewport = isMobileTouch || window.innerWidth < 768;
+      if (
+        !shouldApplyStudioResize({
+          prevWidth: lastRenderWidth,
+          prevHeight: lastRenderHeight,
+          nextWidth: w,
+          nextHeight: h,
+          isMobileViewport: isNarrowViewport,
+        })
+      ) {
+        return;
+      }
       const nextPixelRatio = computeAdaptivePixelRatio(
         window.devicePixelRatio || 1,
         window.innerWidth,
@@ -622,12 +656,12 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
       if (renderer.getPixelRatio() !== nextPixelRatio) {
         renderer.setPixelRatio(nextPixelRatio);
       }
-      if (w === lastRenderWidth && h === lastRenderHeight) return;
       lastRenderWidth = w;
       lastRenderHeight = h;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      renderer.render(scene, camera);
     };
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
@@ -1159,6 +1193,8 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         loopRunning = true;
         lastTime = performance.now();
         outer.dataset.loopActive = 'true';
+        // Paint immediately on resume/mount so mobile scroll never glimpses an empty swapchain
+        renderer.render(scene, camera);
         if (isSoftwareGl) {
           tick();
         } else {
@@ -1185,7 +1221,7 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
           isIntersecting = entry.isIntersecting;
           syncLoop();
         },
-        { threshold: 0.01 }
+        { rootMargin: '260px 0px', threshold: 0.01 }
       );
       intersectionObserver.observe(outer);
     }
@@ -1206,9 +1242,11 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
       document.removeEventListener('pointerlockerror', onPointerLockError);
       window.removeEventListener('mousemove', onMouseMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       if (document.pointerLockElement === renderer.domElement && document.exitPointerLock) {
         try {
           document.exitPointerLock();

@@ -168,10 +168,12 @@ export function computePortraitPoseTargets(
     0.86
   );
 
-  // Head follows cursor slightly more attentively than shoulders for lifelike presence
+  // Head follows cursor slightly more attentively than shoulders for lifelike presence.
+  // In Three.js (+Z forward, +Y up, +X viewer-right), positive X rotation pitches face DOWN,
+  // matching positive pointerY (cursor below center); negative pointerY pitches face UP.
   const headYaw = clampPortrait(px * 0.24 + idleSway * 0.65, -0.34, 0.34);
   const headPitch = clampPortrait(
-    -py * 0.13 + clampedDragPitch * 0.45 + Math.sin(input.elapsedSec * 0.55) * 0.014,
+    py * 0.15 + clampedDragPitch * 0.45 + Math.sin(input.elapsedSec * 0.55) * 0.014,
     -0.24,
     0.24
   );

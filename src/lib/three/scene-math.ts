@@ -176,6 +176,29 @@ export function shouldEmitStudioSnapshot(input: StudioSnapshotGateInput): boolea
   return input.elapsedSinceEmitMs >= input.emitIntervalMs;
 }
 
+export interface StudioResizeGateInput {
+  prevWidth: number;
+  prevHeight: number;
+  nextWidth: number;
+  nextHeight: number;
+  isMobileViewport: boolean;
+}
+
+/**
+ * Prevents WebGL canvas buffer reallocation (and single-frame flicker) from mobile
+ * browser URL/address-bar collapse/expand height jitter during vertical scroll,
+ * while always honoring real width/orientation changes or major height changes.
+ */
+export function shouldApplyStudioResize(input: StudioResizeGateInput): boolean {
+  if (input.nextWidth < 2 || input.nextHeight < 2) return false;
+  const dw = Math.abs(input.nextWidth - input.prevWidth);
+  const dh = Math.abs(input.nextHeight - input.prevHeight);
+  if (dw === 0 && dh === 0) return false;
+  if (dw > 0) return true;
+  if (input.isMobileViewport && dh < 140) return false;
+  return true;
+}
+
 /**
  * Generates deterministic evenly-distributed points on a sphere using the
  * golden angle Fibonacci lattice.

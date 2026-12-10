@@ -280,7 +280,7 @@ export const HomeView: React.FC = () => {
         data-testid="studio-3d-section"
         aria-label="Studio 3D Interaktif Ahmat Setiadi"
         aria-hidden={!is3dMode}
-        className={`relative w-full min-h-[560px] h-[calc(100dvh-64px)] max-h-[920px] overflow-hidden border-b border-[#DDD6C7] bg-[#102224] ${
+        className={`relative isolate w-full min-h-[560px] h-[calc(100svh-64px)] max-h-[920px] overflow-hidden border-b border-[#DDD6C7] bg-[#102224] ${
           is3dMode ? 'block' : 'hidden'
         } ${isPlayingPov ? 'md:cursor-none' : ''}`}
       >
