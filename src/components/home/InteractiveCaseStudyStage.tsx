@@ -24,9 +24,8 @@ interface InteractiveCaseStudyStageProps {
   projects: Project[];
 }
 
-export const InteractiveCaseStudyStage: React.FC<InteractiveCaseStudyStageProps> = ({
-  projects,
-}) => {
+export const InteractiveCaseStudyStage: React.FC<InteractiveCaseStudyStageProps> = React.memo(
+  function InteractiveCaseStudyStage({ projects }) {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [previewProject, setPreviewProject] = useState<Project | null>(null);
   const [mobileViewMode, setMobileViewMode] =
@@ -214,4 +213,4 @@ export const InteractiveCaseStudyStage: React.FC<InteractiveCaseStudyStageProps>
       />
     </section>
   );
-};
+});

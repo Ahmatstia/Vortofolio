@@ -6,7 +6,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { buildStudioDiorama } from '@/lib/three/studio-builder';
 import { buildWinterAuroraSystem } from '@/lib/three/aurora-system';
 import { computeAuroraAmbientTint } from '@/lib/three/aurora-math';
-import { dampValue, detectSoftwareRendererName } from '@/lib/three/scene-math';
+import {
+  computeAdaptivePixelRatio,
+  dampValue,
+  detectSoftwareRendererName,
+  shouldEmitStudioSnapshot,
+} from '@/lib/three/scene-math';
 import {
   AUTO_TOUR_ORDER,
   StudioCameraMode,
@@ -45,6 +50,8 @@ export interface StudioSceneHandle {
 }
 
 interface StudioOfficeSceneProps {
+  active?: boolean;
+  needsLiveTelemetry?: boolean;
   cameraMode: StudioCameraMode;
   gamePaused: boolean;
   autoTour: boolean;
@@ -63,6 +70,8 @@ const JUMP_VELOCITY = 5.2;
 export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeSceneProps>(
   function StudioOfficeScene(
     {
+      active = true,
+      needsLiveTelemetry = false,
       cameraMode,
       gamePaused,
       autoTour,
@@ -80,8 +89,11 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const fallbackFreeLookRef = useRef<boolean>(false);
     const virtualMoveRef = useRef<{ forward: number; right: number }>({ forward: 0, right: 0 });
+    const syncLoopRef = useRef<(() => void) | null>(null);
 
     // Refs to pass reactive commands into the single-mount WebGL loop without remounting
+    const activeRef = useRef<boolean>(active);
+    const needsLiveTelemetryRef = useRef<boolean>(needsLiveTelemetry);
     const cameraModeRef = useRef<StudioCameraMode>(cameraMode);
     const gamePausedRef = useRef<boolean>(gamePaused);
     const autoTourRef = useRef<boolean>(autoTour);
@@ -94,6 +106,8 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     const onPointerLockChangeRef = useRef(onPointerLockChange);
     const onGamePausedChangeRef = useRef(onGamePausedChange);
 
+    activeRef.current = active;
+    needsLiveTelemetryRef.current = needsLiveTelemetry;
     cameraModeRef.current = cameraMode;
     gamePausedRef.current = gamePaused;
     autoTourRef.current = autoTour;
@@ -103,6 +117,12 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     onAutoTourChangeRef.current = onAutoTourChange;
     onPointerLockChangeRef.current = onPointerLockChange;
     onGamePausedChangeRef.current = onGamePausedChange;
+
+    // Immediately pause or resume the WebGL animation loop when switching modes (zero teardown)
+    useEffect(() => {
+      activeRef.current = active;
+      syncLoopRef.current?.();
+    }, [active]);
 
     // Imperative pointer-lock API called synchronously inside user click gestures
     useImperativeHandle(ref, () => ({
@@ -231,7 +251,12 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         return;
       }
 
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      const initialPixelRatio = computeAdaptivePixelRatio(
+        window.devicePixelRatio || 1,
+        window.innerWidth,
+        isSoftwareGl
+      );
+      renderer.setPixelRatio(initialPixelRatio);
       renderer.setSize(width, height, false);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -272,14 +297,14 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     keyLight.position.set(8.5, 13.5, 8.5);
     keyLight.castShadow = !isSoftwareGl;
     if (!isSoftwareGl) {
-      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.mapSize.set(512, 512);
       keyLight.shadow.camera.left = -9;
       keyLight.shadow.camera.right = 9;
       keyLight.shadow.camera.top = 7;
       keyLight.shadow.camera.bottom = -7;
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 32;
-      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.bias = -0.0006;
     }
     scene.add(keyLight);
 
@@ -304,9 +329,14 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     scene.add(aurora.root);
 
     // ── Build Studio Floorplan Diorama, Character & Companion Drone ──────────
-    const maxAniso = isSoftwareGl ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = isSoftwareGl ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
     const diorama = buildStudioDiorama(maxAniso, aurora.windowMaterial);
     scene.add(diorama.root);
+
+    // Pre-compile all PBR & Aurora shaders once on hardware GPUs to eliminate first-frame stutter
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
 
     let lastStepPuffDist = 0;
     let nextPuffIndex = 0;
@@ -370,6 +400,7 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     };
 
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (!activeRef.current) return;
       const tag = (ev.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (ev.target as HTMLElement | null)?.isContentEditable) {
         return;
@@ -403,7 +434,6 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearHeldKeys);
-    document.addEventListener('visibilitychange', clearHeldKeys);
 
     // ── Pointer Lock & Dual-Mode Camera Interaction ──────────────────────────
     const pointerNdc = new THREE.Vector2();
@@ -449,7 +479,7 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
 
     // Native Pointer Lock free-look (zero clicking!) + iframe-safe hover free-look fallback
     const onMouseMove = (ev: MouseEvent) => {
-      if (cameraModeRef.current !== 'tpp' || gamePausedRef.current) {
+      if (!activeRef.current || cameraModeRef.current !== 'tpp' || gamePausedRef.current) {
         lastHoverX = null;
         lastHoverY = null;
         return;
@@ -576,11 +606,25 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
 
-    // Resize observer
+    // Resize observer (ignores 0x0 while hidden in Ringkas mode so GPU buffers stay warm)
+    let lastRenderWidth = width;
+    let lastRenderHeight = height;
     const handleResize = () => {
-      if (!container) return;
-      const w = Math.max(1, container.clientWidth);
-      const h = Math.max(1, container.clientHeight);
+      if (!container || !activeRef.current) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w < 2 || h < 2) return;
+      const nextPixelRatio = computeAdaptivePixelRatio(
+        window.devicePixelRatio || 1,
+        window.innerWidth,
+        isSoftwareGl
+      );
+      if (renderer.getPixelRatio() !== nextPixelRatio) {
+        renderer.setPixelRatio(nextPixelRatio);
+      }
+      if (w === lastRenderWidth && h === lastRenderHeight) return;
+      lastRenderWidth = w;
+      lastRenderHeight = h;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
@@ -597,20 +641,23 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     const camLookTarget = new THREE.Vector3(0, 0.85, -0.45);
     const camDesiredPos = new THREE.Vector3(0.2, 8.2, 13.5);
 
-    // Software WebGL loop pacing helper (prevents starving headless SwiftShader compositor)
+    // Software WebGL loop pacing + smart pause/resume when hidden, off-screen, or tab inactive
     const gl = renderer.getContext();
     let destroyed = false;
+    let loopRunning = false;
+    let isIntersecting = true;
+    let isDocumentVisible = typeof document === 'undefined' ? true : !document.hidden;
     let rafId = 0;
     let timerId = 0;
 
     const afterDraw = (next: () => void) => {
-      if (destroyed) return;
+      if (destroyed || !loopRunning) return;
       if (gl instanceof WebGL2RenderingContext && typeof gl.fenceSync === 'function') {
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         if (sync) {
           gl.flush();
           const poll = () => {
-            if (destroyed) {
+            if (destroyed || !loopRunning) {
               gl.deleteSync(sync);
               return;
             }
@@ -631,6 +678,7 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
 
     // Initial state DOM attributes
     outer.dataset.sceneReady = 'true';
+    outer.dataset.loopActive = activeRef.current ? 'true' : 'false';
     outer.dataset.activeZone = activeZoneId;
     outer.dataset.autoTour = autoTourRef.current ? 'true' : 'false';
     outer.dataset.playerX = charState.x.toFixed(2);
@@ -639,11 +687,13 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
     let lastTime = performance.now();
     let elapsed = 0;
     let lastEmitTime = 0;
+    let lastLedUpdate = 0;
+    let lastMoteUpdate = 0;
     let lastEmittedZone: StudioZoneId = activeZoneId;
     let lastEmittedAutoTour = autoTourRef.current;
 
     const tick = () => {
-      if (destroyed) return;
+      if (destroyed || !loopRunning) return;
       const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
@@ -933,31 +983,37 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         mat.opacity = Math.sin(phase * Math.PI) * 0.38;
       }
 
-      // Blinking GPU Server Rack LEDs (zero allocations)
-      for (let i = 0; i < animated.serverLedCount; i++) {
-        const pulse = Math.sin(elapsed * (3.2 + (i % 5) * 0.9) + animated.serverLedPhase[i]);
-        if (pulse > -0.15) {
-          ledColor.copy(i % 3 === 0 ? ledGold : i % 3 === 1 ? ledBlue : ledMint);
-        } else {
-          ledColor.copy(ledDim);
+      // Blinking GPU Server Rack LEDs (throttled ~12Hz GPU upload, zero allocations)
+      if (now - lastLedUpdate >= 85) {
+        lastLedUpdate = now;
+        for (let i = 0; i < animated.serverLedCount; i++) {
+          const pulse = Math.sin(elapsed * (3.2 + (i % 5) * 0.9) + animated.serverLedPhase[i]);
+          if (pulse > -0.15) {
+            ledColor.copy(i % 3 === 0 ? ledGold : i % 3 === 1 ? ledBlue : ledMint);
+          } else {
+            ledColor.copy(ledDim);
+          }
+          animated.serverLedMesh.setColorAt(i, ledColor);
         }
-        animated.serverLedMesh.setColorAt(i, ledColor);
-      }
-      if (animated.serverLedMesh.instanceColor) {
-        animated.serverLedMesh.instanceColor.needsUpdate = true;
+        if (animated.serverLedMesh.instanceColor) {
+          animated.serverLedMesh.instanceColor.needsUpdate = true;
+        }
       }
 
-      // Ambient drifting studio dust/light motes
-      const moteAttr = animated.ambientMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const moteArr = moteAttr.array as Float32Array;
-      const baseArr = animated.moteBasePositions;
-      for (let i = 0; i < moteAttr.count; i++) {
-        const idx = i * 3;
-        moteArr[idx] = baseArr[idx] + Math.sin(elapsed * 0.35 + i * 1.3) * 0.16;
-        moteArr[idx + 1] = baseArr[idx + 1] + Math.sin(elapsed * 0.52 + i * 0.9) * 0.14;
-        moteArr[idx + 2] = baseArr[idx + 2] + Math.cos(elapsed * 0.32 + i * 1.7) * 0.16;
+      // Ambient drifting studio dust/light motes (throttled ~24Hz vertex buffer upload)
+      if (now - lastMoteUpdate >= 42) {
+        lastMoteUpdate = now;
+        const moteAttr = animated.ambientMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const moteArr = moteAttr.array as Float32Array;
+        const baseArr = animated.moteBasePositions;
+        for (let i = 0; i < moteAttr.count; i++) {
+          const idx = i * 3;
+          moteArr[idx] = baseArr[idx] + Math.sin(elapsed * 0.35 + i * 1.3) * 0.16;
+          moteArr[idx + 1] = baseArr[idx + 1] + Math.sin(elapsed * 0.52 + i * 0.9) * 0.14;
+          moteArr[idx + 2] = baseArr[idx + 2] + Math.cos(elapsed * 0.32 + i * 1.7) * 0.16;
+        }
+        moteAttr.needsUpdate = true;
       }
-      moteAttr.needsUpdate = true;
 
       // Animate Waypoint indicator
       if (diorama.waypointGroup.visible) {
@@ -1048,8 +1104,16 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
 
       const zoneChanged = activeZoneId !== lastEmittedZone;
       const tourChanged = autoTourRef.current !== lastEmittedAutoTour;
-      const emitInterval = currentMode === 'tpp' ? 50 : 110;
-      if (zoneChanged || tourChanged || now - lastEmitTime >= emitInterval) {
+      const emitIntervalMs = currentMode === 'tpp' ? 60 : 140;
+      if (
+        shouldEmitStudioSnapshot({
+          zoneChanged,
+          tourChanged,
+          needsLiveTelemetry: needsLiveTelemetryRef.current,
+          elapsedSinceEmitMs: now - lastEmitTime,
+          emitIntervalMs,
+        })
+      ) {
         lastEmitTime = now;
         lastEmittedZone = activeZoneId;
         lastEmittedAutoTour = autoTourRef.current;
@@ -1064,6 +1128,7 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
         });
       }
 
+      if (!loopRunning) return;
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
@@ -1071,21 +1136,72 @@ export const StudioOfficeScene = forwardRef<StudioSceneHandle, StudioOfficeScene
       }
     };
 
-    if (isSoftwareGl) {
-      tick();
-    } else {
-      rafId = window.requestAnimationFrame(tick);
+    const stopLoop = () => {
+      loopRunning = false;
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+      rafId = 0;
+      timerId = 0;
+      clearHeldKeys();
+      outer.dataset.loopActive = 'false';
+    };
+
+    const syncLoop = () => {
+      const shouldRun = !destroyed && activeRef.current && isIntersecting && isDocumentVisible;
+      if (!shouldRun) {
+        if (loopRunning || outer.dataset.loopActive !== 'false') {
+          stopLoop();
+        }
+        return;
+      }
+      handleResize();
+      if (!loopRunning) {
+        loopRunning = true;
+        lastTime = performance.now();
+        outer.dataset.loopActive = 'true';
+        if (isSoftwareGl) {
+          tick();
+        } else {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+    };
+
+    syncLoopRef.current = syncLoop;
+
+    const onVisibilityChange = () => {
+      isDocumentVisible = !document.hidden;
+      if (!isDocumentVisible) clearHeldKeys();
+      syncLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isIntersecting = entry.isIntersecting;
+          syncLoop();
+        },
+        { threshold: 0.01 }
+      );
+      intersectionObserver.observe(outer);
     }
+
+    syncLoop();
 
     return () => {
       destroyed = true;
-      window.cancelAnimationFrame(rafId);
-      window.clearTimeout(timerId);
+      syncLoopRef.current = null;
+      stopLoop();
+      intersectionObserver?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearHeldKeys);
-      document.removeEventListener('visibilitychange', clearHeldKeys);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('pointerlockchange', onPointerLockChange);
       document.removeEventListener('pointerlockerror', onPointerLockError);
       window.removeEventListener('mousemove', onMouseMove);

@@ -66,9 +66,8 @@ export const TechStackMarquee: React.FC = () => (
   </div>
 );
 
-export const EditorialManifestoStrip: React.FC<EditorialManifestoStripProps> = ({
-  onOpenCv,
-}) => {
+export const EditorialManifestoStrip: React.FC<EditorialManifestoStripProps> = React.memo(
+  function EditorialManifestoStrip({ onOpenCv }) {
   return (
     <section
       aria-label="Ringkasan Profil dan Tech Stack"
@@ -149,4 +148,4 @@ export const EditorialManifestoStrip: React.FC<EditorialManifestoStripProps> = (
       <TechStackMarquee />
     </section>
   );
-};
+});

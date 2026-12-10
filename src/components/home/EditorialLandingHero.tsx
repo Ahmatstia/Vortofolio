@@ -2,13 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Box,
   Download,
-  Layers,
 } from 'lucide-react';
 import { Project } from '@/types';
 import {
@@ -16,6 +13,7 @@ import {
   LandingModeToggle,
 } from '@/components/ui/LandingModeToggle';
 import { TechStackMarquee } from '@/components/home/EditorialManifestoStrip';
+import { HeroPortraitScene } from '@/components/three/HeroPortraitScene';
 
 interface EditorialLandingHeroProps {
   projects: Project[];
@@ -24,265 +22,351 @@ interface EditorialLandingHeroProps {
   onOpenCv: () => void;
 }
 
-export const EditorialLandingHero: React.FC<EditorialLandingHeroProps> = ({
-  projects,
-  landingMode,
-  onChangeMode,
-  onOpenCv,
-}) => {
-  const featured = useMemo(() => {
-    const picked = projects.filter((p) => p.featured);
-    return (picked.length >= 3 ? picked : projects).slice(0, 3);
-  }, [projects]);
+const DISCIPLINE_SIGNATURES = [
+  {
+    index: '01',
+    label: 'Retail POS & Offline-First',
+    stack: 'Flutter · Drift SQLite · Thermal Print',
+    sculptureShift: 'scale-[1.01] translate-y-0',
+  },
+  {
+    index: '02',
+    label: 'Aplikasi Keuangan Real-Time',
+    stack: 'React Native · Expo · Cloud Firestore',
+    sculptureShift: 'scale-[1.04] -translate-y-1',
+  },
+  {
+    index: '03',
+    label: 'Visi Komputer & Deep Learning',
+    stack: 'Python · TensorFlow CNN · OpenCV',
+    sculptureShift: 'scale-[1.07] -translate-y-2',
+  },
+] as const;
 
-  const [activePlateIdx, setActivePlateIdx] = useState(0);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const currentProject = featured[activePlateIdx] ?? featured[0];
+const HRD_FACT_LEDGER = [
+  {
+    label: 'Pendidikan',
+    value: 'S1 Teknik Informatika',
+    detail: 'Peminatan Sistem Cerdas (AI)',
+  },
+  {
+    label: 'Karya Terverifikasi',
+    value: '04 Studi Kasus',
+    detail: 'Mobile, Web & Riset CNN',
+  },
+  {
+    label: 'Ketersediaan',
+    value: 'Magang & Full-Time',
+    detail: 'Terbuka untuk Tim & Klien',
+  },
+  {
+    label: 'Domisili',
+    value: 'Padang, Indonesia',
+    detail: 'Siap Remote & Onsite',
+  },
+] as const;
 
-  return (
-    <section
-      data-testid="editorial-landing-hero"
-      aria-label="Beranda Ringkas Ahmat Setiadi"
-      className="w-full bg-[#F4F1EA] text-[#142628]"
-    >
-      <div className="max-w-[1320px] mx-auto px-5 sm:px-8 pt-6 sm:pt-8 pb-12 sm:pb-16">
-        {/* Top Architectural Folio Strip with Mode Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[#DDD6C7]">
-          <p className="text-xs font-medium text-[#495C5D] flex items-center gap-2.5">
-            <span
-              className="inline-block w-6 h-px bg-[#D97D54] shrink-0"
-              aria-hidden="true"
-            />
-            <span>
-              S1 Teknik Informatika · Sistem Cerdas (AI) · Padang
-            </span>
-          </p>
+export const EditorialLandingHero: React.FC<EditorialLandingHeroProps> =
+  React.memo(function EditorialLandingHero({
+    projects,
+    landingMode,
+    onChangeMode,
+    onOpenCv,
+  }) {
+    const featured = useMemo(() => {
+      const picked = projects.filter((p) => p.featured);
+      return (picked.length >= 3 ? picked : projects).slice(0, 3);
+    }, [projects]);
 
-          <LandingModeToggle
-            mode={landingMode}
-            onChange={onChangeMode}
-            tone="on-light"
+    const [activePlateIdx, setActivePlateIdx] = useState(0);
+    const [avatarFailed, setAvatarFailed] = useState(false);
+
+    return (
+      <section
+        data-testid="editorial-landing-hero"
+        aria-label="Beranda Portofolio Ahmat Setiadi"
+        className="relative w-full bg-[#F4F1EA] text-[#142628] overflow-hidden"
+      >
+        {/* Subtle Architectural Abstract Line Composition (Pure Bauhaus Geometry, Zero Watermark Text) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 860"
+          fill="none"
+          preserveAspectRatio="xMidYMid slice"
+          className="pointer-events-none absolute inset-0 w-full h-full select-none"
+        >
+          <path
+            d="M 1060 -80 C 1060 220, 1210 430, 1520 430"
+            stroke="#173235"
+            strokeOpacity="0.09"
+            strokeWidth="1.2"
           />
-        </div>
+          <line
+            x1="780"
+            y1="860"
+            x2="1320"
+            y2="-40"
+            stroke="#D97D54"
+            strokeOpacity="0.2"
+            strokeWidth="1"
+          />
+          <path
+            d="M -60 660 Q 220 580 420 880 L -60 880 Z"
+            fill="#EAE4D7"
+            fillOpacity="0.55"
+          />
+        </svg>
 
-        {/* Main Asymmetric 12-Column Architectural Spread */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 lg:gap-11 items-stretch pt-8 sm:pt-12">
-          {/* Left 7 Columns: Oversized Editorial Typography, CTAs & Crisp Spec Ledger */}
-          <div className="lg:col-span-7 flex flex-col justify-between">
-            <div>
-              <p className="font-mono-tabular text-xs font-semibold text-[#D97D54] mb-3.5">
-                Portofolio Rekayasa · Mobile, Web &amp; AI
-              </p>
-
-              <h1 className="font-display-arch text-4xl sm:text-5xl lg:text-[58px] font-bold text-[#142628] leading-[1.04] tracking-tight text-balance max-w-2xl mb-6">
-                Merancang aplikasi produksi dan solusi cerdas yang siap pakai.
-              </h1>
-
-              <p className="text-sm sm:text-base text-[#495C5D] leading-relaxed max-w-xl mb-8">
-                Saya <strong className="font-semibold text-[#142628]">Ahmat Setiadi</strong> — memadukan riset Computer Vision berbasis Deep Learning dengan pengembangan aplikasi Mobile dan Web yang rapi, cepat, serta teruji langsung untuk kebutuhan bisnis maupun riset.
-              </p>
-
-              {/* Primary + Secondary CTAs */}
-              <div className="flex flex-wrap items-center gap-3 mb-9">
-                <button
-                  type="button"
-                  data-testid="editorial-hero-cv-btn"
-                  onClick={onOpenCv}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#193A3C] text-[#F4F1EA] text-sm font-semibold hover:bg-[#112A2C] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Download
-                    className="w-4 h-4 text-[#E2A27E]"
-                    aria-hidden="true"
-                  />
-                  <span>Lihat &amp; Unduh CV</span>
-                </button>
-
-                <a
-                  href="#karya-pilihan"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[#C9C0AE] bg-[#FAF8F3] text-[#142628] text-sm font-semibold hover:border-[#193A3C] hover:bg-white transition-colors whitespace-nowrap"
-                >
-                  <span>Jelajahi Karya</span>
-                  <ArrowDownRight
-                    className="w-4 h-4 text-[#193A3C]"
-                    aria-hidden="true"
-                  />
-                </a>
-
-                <button
-                  type="button"
-                  data-testid="editorial-enter-3d-inline"
-                  onClick={() => onChangeMode('3d')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-[#193A3C] hover:text-[#D97D54] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Box className="w-4 h-4 text-[#D97D54]" aria-hidden="true" />
-                  <span>Coba Studio 3D</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {/* Quiet Unboxed 3-Column Architectural Spec Ledger */}
-            <div className="pt-6 border-t border-[#DDD6C7] grid grid-cols-1 sm:grid-cols-3 gap-5 text-xs">
-              <div>
-                <span className="block text-[#6D7D7E] mb-1">Spesialisasi</span>
-                <span className="font-semibold text-[#142628] text-[13px]">
-                  Flutter · Next.js · CNN AI
+        <div className="relative z-10 max-w-[1320px] mx-auto px-5 sm:px-8 pt-4 sm:pt-5 pb-8 sm:pb-10">
+          {/* Top Architectural Folio Strip: Clean Identity + Strictly Icon-Only Switcher */}
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#DDD6C7]">
+            <p className="text-xs sm:text-[13px] font-medium text-[#495C5D] flex items-center gap-2.5 min-w-0">
+              <span
+                className="inline-block w-5 sm:w-6 h-px bg-[#D97D54] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                <strong className="font-semibold text-[#142628]">
+                  S1 Teknik Informatika
+                </strong>
+                <span aria-hidden="true" className="mx-1.5 sm:mx-2 text-[#B8AFA0]">
+                  ·
                 </span>
-              </div>
-              <div>
-                <span className="block text-[#6D7D7E] mb-1">Ketersediaan</span>
-                <span className="font-semibold text-[#142628] text-[13px]">
-                  Magang · Full-Time · Klien
+                <span>Sistem Cerdas (AI)</span>
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:inline mx-2 text-[#B8AFA0]"
+                >
+                  ·
                 </span>
-              </div>
-              <div>
-                <span className="block text-[#6D7D7E] mb-1">Lokasi Kerja</span>
-                <span className="font-semibold text-[#142628] text-[13px]">
-                  Padang · Remote / Onsite
-                </span>
-              </div>
-            </div>
+                <span className="hidden sm:inline">Padang</span>
+              </span>
+            </p>
+
+            <LandingModeToggle
+              mode={landingMode}
+              onChange={onChangeMode}
+              tone="on-light"
+            />
           </div>
 
-          {/* Right 5 Columns: Signature Deep Forest Teal Interactive Monograph Plate */}
-          <div className="lg:col-span-5 flex">
-            <div className="w-full rounded-3xl bg-[#173235] text-[#F4F1EA] border border-[#22464A] p-5 sm:p-6 shadow-[0_24px_60px_-28px_rgba(16,34,36,0.55)] flex flex-col justify-between gap-5">
-              {/* Top Plate Header + Interactive 01 / 02 / 03 Selector */}
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold text-[#E2A27E]">
-                    Sorotan Arsip
-                  </p>
-                  <p className="font-mono-tabular text-xs text-[#A8C2B4]">
-                    {String(activePlateIdx + 1).padStart(2, '0')} /{' '}
-                    {String(featured.length).padStart(2, '0')} Karya Unggulan
-                  </p>
-                </div>
+          {/* Main Asymmetric 12-Column Sculptural Exhibition Spread */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-11 items-stretch pt-6 sm:pt-8 pb-8 sm:pb-9">
+            {/* Left 7 Columns: Monumental Typography, Recruiter Value Prop & Interactive Engineering Index */}
+            <div className="lg:col-span-7 flex flex-col justify-between gap-7">
+              <div>
+                <p className="text-xs sm:text-[13px] font-semibold text-[#D97D54] mb-3">
+                  Rekayasa Mobile, Web &amp; Computer Vision
+                </p>
 
-                <div
-                  role="group"
-                  aria-label="Pilih sorotan proyek"
-                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#102426] border border-[#24494D]"
-                >
-                  {featured.map((proj, idx) => {
-                    const isSelected = idx === activePlateIdx;
-                    return (
-                      <button
-                        key={proj.id}
-                        type="button"
-                        data-testid={`editorial-plate-tab-${idx}`}
-                        onClick={() => setActivePlateIdx(idx)}
-                        aria-pressed={isSelected}
-                        className={`px-2.5 py-1 rounded-lg font-mono-tabular text-xs font-semibold transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#D97D54] text-[#142628]'
-                            : 'text-[#A8C2B4] hover:text-[#F4F1EA]'
-                        }`}
-                      >
-                        {String(idx + 1).padStart(2, '0')}
-                      </button>
-                    );
-                  })}
+                <h1 className="font-display-arch text-[34px] sm:text-[48px] lg:text-[56px] font-bold text-[#142628] leading-[1.01] tracking-[-0.03em] text-balance max-w-[17ch] mb-4">
+                  Membangun produk digital yang{' '}
+                  <span className="text-[#D97D54]">cerdas</span> dan siap pakai.
+                </h1>
+
+                <p className="text-[15px] sm:text-base text-[#495C5D] leading-[1.6] max-w-xl mb-6">
+                  Memadukan riset{' '}
+                  <span className="font-medium text-[#142628]">
+                    Deep Learning (CNN)
+                  </span>{' '}
+                  dengan pengembangan aplikasi{' '}
+                  <span className="font-medium text-[#142628]">
+                    Mobile &amp; Web
+                  </span>{' '}
+                  berarsitektur rapi—dirancang untuk menyelesaikan masalah nyata
+                  dan memberi dampak langsung bagi tim rekayasa.
+                </p>
+
+                {/* Single Dominant Primary CTA + Quiet Secondary Anchor */}
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <button
+                    type="button"
+                    data-testid="editorial-hero-cv-btn"
+                    onClick={onOpenCv}
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#193A3C] text-[#FAF8F3] text-sm font-semibold hover:bg-[#112A2C] transition-colors cursor-pointer whitespace-nowrap shadow-[0_14px_30px_-14px_rgba(25,58,60,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4F1EA]"
+                  >
+                    <Download
+                      className="w-4 h-4 text-[#E2A27E]"
+                      aria-hidden="true"
+                    />
+                    <span>Lihat &amp; Unduh CV</span>
+                  </button>
+
+                  <a
+                    href="#karya-pilihan"
+                    className="inline-flex items-center gap-2 py-2.5 text-sm font-semibold text-[#142628] hover:text-[#D97D54] transition-colors whitespace-nowrap group"
+                  >
+                    <span className="border-b border-[#142628]/35 group-hover:border-[#D97D54] pb-0.5 transition-colors">
+                      Jelajahi Studi Kasus
+                    </span>
+                    <ArrowDownRight
+                      className="w-4 h-4 text-[#193A3C] group-hover:text-[#D97D54] group-hover:translate-x-0.5 group-hover:translate-y-0.5 transition-transform"
+                      aria-hidden="true"
+                    />
+                  </a>
                 </div>
               </div>
 
-              {/* Interactive Animated Exhibition Media Plate */}
-              {currentProject && (
-                <div className="flex flex-col gap-4">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={currentProject.id}
-                      data-testid={`editorial-plate-active-${currentProject.id}`}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                      className="flex flex-col gap-3.5"
+              {/* Interactive 3-Pillar Sculptural Index (HRD Quick-Scan Proof) */}
+              <div
+                role="group"
+                aria-label="Pilih pilar keahlian dan sorotan proyek"
+                className="border-t border-[#DDD6C7]"
+              >
+                {featured.map((proj, idx) => {
+                  const sig =
+                    DISCIPLINE_SIGNATURES[idx] ?? DISCIPLINE_SIGNATURES[0];
+                  const isSelected = idx === activePlateIdx;
+
+                  return (
+                    <button
+                      key={proj.id}
+                      type="button"
+                      data-testid={`editorial-plate-tab-${idx}`}
+                      onClick={() => setActivePlateIdx(idx)}
+                      aria-pressed={isSelected}
+                      className={`group w-full text-left py-3 px-3 -mx-3 rounded-xl border-b border-[#DDD6C7]/80 transition-colors cursor-pointer flex items-center justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54] ${
+                        isSelected
+                          ? 'bg-[#FAF8F3]'
+                          : 'hover:bg-[#EAE4D7]/55'
+                      }`}
                     >
-                      <Link
-                        href={`/projects/${currentProject.id}`}
-                        className="group relative block w-full aspect-[16/10] rounded-2xl overflow-hidden bg-[#102426] border border-[#275156]"
+                      <div className="flex items-baseline gap-3.5 min-w-0">
+                        <span
+                          className={`font-mono-tabular text-xs font-bold shrink-0 transition-colors ${
+                            isSelected
+                              ? 'text-[#D97D54]'
+                              : 'text-[#8C8475] group-hover:text-[#193A3C]'
+                          }`}
+                        >
+                          {sig.index}.
+                        </span>
+                        <div className="min-w-0">
+                          <span
+                            className={`block font-display-arch text-sm sm:text-[15px] font-bold truncate transition-colors ${
+                              isSelected
+                                ? 'text-[#142628]'
+                                : 'text-[#394B4C] group-hover:text-[#142628]'
+                            }`}
+                          >
+                            {sig.label}
+                          </span>
+                          <span className="block text-xs text-[#6D7D7E] truncate mt-0.5">
+                            {sig.stack}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`font-mono-tabular text-xs shrink-0 transition-transform duration-200 ${
+                          isSelected
+                            ? 'text-[#193A3C] font-semibold translate-x-0'
+                            : 'text-[#8C8475] group-hover:translate-x-0.5'
+                        }`}
                       >
-                        {!failedImages[currentProject.image] ? (
+                        {proj.year}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right 5 Columns: Signature Sculptural Arch Monolith & Overlapping Live Project Dossier */}
+            <div className="lg:col-span-5 flex items-center justify-center lg:justify-end">
+              <div className="relative w-full max-w-[460px] lg:max-w-none h-[420px] sm:h-[470px] lg:h-full lg:min-h-[475px]">
+                {/* Abstract Geometric Offset Accent */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-4 left-2 sm:left-4 w-28 h-28 rounded-tl-[84px] rounded-br-[24px] bg-[#173235]"
+                />
+
+                {/* Main Sculptural Arch Frame Hosting Interactive Three.js 3D Character */}
+                <div className="relative ml-auto w-[89%] sm:w-[87%] h-[84%] rounded-t-[190px] rounded-b-[26px] overflow-hidden border border-[#1E2426] bg-[#040507] shadow-[0_28px_64px_-32px_rgba(10,14,16,0.58)]">
+                  <HeroPortraitScene
+                    activePlateIdx={activePlateIdx}
+                    active={landingMode === 'editorial'}
+                  />
+                </div>
+
+                {/* Floating Personal Identity Card (Ahmat Setiadi) */}
+                <div className="absolute left-0 bottom-0 w-[92%] sm:w-[86%] z-20">
+                  <div
+                    data-testid="editorial-identity-card"
+                    className="rounded-2xl bg-[#FAF8F3] border border-[#DDD6C7] p-3.5 sm:p-4 shadow-[0_22px_48px_-24px_rgba(20,38,40,0.38)]"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Link
+                        href="/about"
+                        className="group relative w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] rounded-xl overflow-hidden bg-[#EAE4D7] border border-[#DDD6C7] shrink-0 block"
+                      >
+                        {!avatarFailed ? (
                           <img
-                            src={currentProject.image}
-                            alt={currentProject.title}
+                            src="/assets/aistudio/1_31b1af58.png"
+                            alt="Ahmat Setiadi"
                             referrerPolicy="no-referrer"
-                            onError={() =>
-                              setFailedImages((prev) => ({
-                                ...prev,
-                                [currentProject.image]: true,
-                              }))
-                            }
-                            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                            onError={() => setAvatarFailed(true)}
+                            className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
                           />
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-5 text-center">
-                            <Layers
-                              className="w-7 h-7 text-[#E2A27E]"
-                              strokeWidth={1.5}
-                            />
-                            <span className="font-display-arch text-sm font-bold text-[#F4F1EA]">
-                              {currentProject.title}
-                            </span>
+                          <div className="w-full h-full flex items-center justify-center bg-[#173235] text-[#E2A27E] font-display-arch font-bold text-lg">
+                            AS
                           </div>
                         )}
                       </Link>
 
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[11px] text-[#A8C2B4] mb-1">
-                            {currentProject.category} · {currentProject.year}
-                          </p>
-                          <h2 className="font-display-arch text-lg sm:text-xl font-bold text-[#F4F1EA] leading-snug">
-                            {currentProject.title}
-                          </h2>
-                          <p className="text-xs text-[#C7D6D4] leading-relaxed line-clamp-2 mt-1.5">
-                            {currentProject.shortDescription}
-                          </p>
-                        </div>
-
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono-tabular text-[11px] font-medium text-[#D97D54] truncate">
+                          S1 INFORMATIKA · PADANG, ID
+                        </p>
                         <Link
-                          href={`/projects/${currentProject.id}`}
-                          aria-label={`Buka studi kasus ${currentProject.title}`}
-                          className="w-9 h-9 rounded-xl bg-[#1F4246] border border-[#2F5B60] text-[#E2A27E] hover:bg-[#D97D54] hover:border-[#D97D54] hover:text-[#142628] flex items-center justify-center transition-colors shrink-0 mt-1"
+                          href="/about"
+                          className="block font-display-arch text-base sm:text-[17px] font-bold text-[#142628] hover:text-[#D97D54] transition-colors leading-snug truncate mt-0.5"
                         >
-                          <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                          Ahmat Setiadi
                         </Link>
+                        <p className="text-xs text-[#495C5D] truncate mt-0.5">
+                          AI, Mobile &amp; Web Developer
+                        </p>
                       </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              )}
 
-              {/* Bottom Studio 3D Aurora Portal Strip */}
-              <button
-                type="button"
-                data-testid="editorial-plate-3d-portal"
-                onClick={() => onChangeMode('3d')}
-                className="group w-full rounded-2xl p-3.5 text-left border border-[#2A585D] bg-gradient-to-r from-[#0F262A] via-[#133A3E] to-[#1D354C] hover:border-[#E2A27E]/70 transition-colors cursor-pointer flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-[#7CEFD0] mb-0.5">
-                    Pengalaman Interaktif · Aurora Borealis
-                  </p>
-                  <p className="text-xs font-semibold text-[#F4F1EA] truncate">
-                    Jelajahi Ruang Kerja dalam Studio 3D
-                  </p>
+                      <Link
+                        href="/about"
+                        aria-label="Lihat profil lengkap Ahmat Setiadi"
+                        className="w-10 h-10 rounded-xl bg-[#193A3C] text-[#FAF8F3] hover:bg-[#D97D54] flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97D54]"
+                      >
+                        <ArrowUpRight
+                          className="w-4 h-4"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </div>
+                  </div>
                 </div>
-
-                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#D97D54] text-[#142628] text-xs font-bold group-hover:bg-[#E2A27E] transition-colors shrink-0 whitespace-nowrap">
-                  <span>Buka 3D</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
-              </button>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Slim Running Tech Stack Banner Anchoring the Spread */}
-      <TechStackMarquee />
-    </section>
-  );
-};
+          {/* Full-Width Architectural HRD Fact Strip (Below Split per Editorial Guidelines) */}
+          <div className="pt-6 border-t border-[#DDD6C7] grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+            {HRD_FACT_LEDGER.map((item) => (
+              <div key={item.label}>
+                <span className="block text-xs text-[#6D7D7E] mb-1">
+                  {item.label}
+                </span>
+                <span className="block font-display-arch font-mono-tabular text-sm sm:text-[15px] font-bold text-[#142628]">
+                  {item.value}
+                </span>
+                <span className="block text-xs text-[#495C5D] mt-0.5">
+                  {item.detail}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Slim Running Tech Stack Ribbon Acting as Editorial Section Divider */}
+        <TechStackMarquee />
+      </section>
+    );
+  });

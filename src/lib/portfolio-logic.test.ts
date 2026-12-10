@@ -14,12 +14,12 @@ import {
   validateContactForm,
 } from './portfolio-logic';
 
-test('resolveLandingMode defaults to 3d and accepts editorial explicitly', () => {
-  assert.equal(resolveLandingMode('editorial'), 'editorial');
+test('resolveLandingMode defaults to editorial and accepts 3d explicitly', () => {
   assert.equal(resolveLandingMode('3d'), '3d');
-  assert.equal(resolveLandingMode(null), '3d');
-  assert.equal(resolveLandingMode(undefined), '3d');
-  assert.equal(resolveLandingMode('unknown-mode'), '3d');
+  assert.equal(resolveLandingMode('editorial'), 'editorial');
+  assert.equal(resolveLandingMode(null), 'editorial');
+  assert.equal(resolveLandingMode(undefined), 'editorial');
+  assert.equal(resolveLandingMode('unknown-mode'), 'editorial');
 });
 
 test('stepCarouselIndex wraps cleanly forward and backward', () => {

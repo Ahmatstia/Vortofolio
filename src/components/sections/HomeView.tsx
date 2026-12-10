@@ -64,7 +64,8 @@ export const HomeView: React.FC = () => {
   const router = useRouter();
   const sceneRef = useRef<StudioSceneHandle>(null);
 
-  const [landingMode, setLandingMode] = useState<HomeLandingMode>('3d');
+  const [landingMode, setLandingMode] = useState<HomeLandingMode>('editorial');
+  const [hasActivated3d, setHasActivated3d] = useState<boolean>(false);
   const [activeZoneId, setActiveZoneId] = useState<StudioZoneId>('lobby');
   const [cameraMode, setCameraMode] = useState<StudioCameraMode>('overview');
   const [gamePaused, setGamePaused] = useState<boolean>(false);
@@ -146,6 +147,8 @@ export const HomeView: React.FC = () => {
       setCameraMode('overview');
       setMinimapOpen(false);
       setInfoDrawerOpen(false);
+    } else {
+      setHasActivated3d(true);
     }
     setLandingMode(nextMode);
     try {
@@ -163,8 +166,9 @@ export const HomeView: React.FC = () => {
     try {
       const saved = window.sessionStorage.getItem(LANDING_MODE_STORAGE_KEY);
       const resolved = resolveLandingMode(saved);
-      if (resolved !== '3d') {
-        setLandingMode(resolved);
+      if (resolved === '3d') {
+        setHasActivated3d(true);
+        setLandingMode('3d');
       }
     } catch {
       // Ignore storage failures in restricted contexts
@@ -235,12 +239,28 @@ export const HomeView: React.FC = () => {
     setWalkCommand((prev) => ({ zoneId, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
+  const handleOpenCv = useCallback(() => {
+    setIsCvOpen(true);
+  }, []);
+
+  const handleCloseCv = useCallback(() => {
+    setIsCvOpen(false);
+  }, []);
+
+  const handleContactClick = useCallback(() => {
+    router.push('/contact');
+  }, [router]);
+
   const handleSnapshot = useCallback((snap: StudioLiveSnapshot) => {
-    setActiveZoneId(snap.activeZoneId);
-    setPlayerPos({ x: snap.playerX, z: snap.playerZ });
-    setCameraYaw(snap.cameraYaw);
-    setIsMoving(snap.isMoving);
-    setIsAirborne(snap.isAirborne);
+    setActiveZoneId((prev) => (prev === snap.activeZoneId ? prev : snap.activeZoneId));
+    setPlayerPos((prev) =>
+      Math.abs(prev.x - snap.playerX) < 0.015 && Math.abs(prev.z - snap.playerZ) < 0.015
+        ? prev
+        : { x: snap.playerX, z: snap.playerZ }
+    );
+    setCameraYaw((prev) => (Math.abs(prev - snap.cameraYaw) < 0.008 ? prev : snap.cameraYaw));
+    setIsMoving((prev) => (prev === snap.isMoving ? prev : snap.isMoving));
+    setIsAirborne((prev) => (prev === snap.isAirborne ? prev : snap.isAirborne));
   }, []);
 
   const handleAutoTourChange = useCallback((enabled: boolean) => {
@@ -259,29 +279,37 @@ export const HomeView: React.FC = () => {
     sceneRef.current?.setVirtualMove(forward, right);
   }, []);
 
+  const is3dMode = landingMode === '3d';
+  const needsLiveTelemetry = is3dMode && (cameraMode === 'tpp' || minimapOpen);
+
   return (
     <div className="w-full flex flex-col bg-[#F4F1EA] text-[#142628] overflow-x-clip">
-      {landingMode === 'editorial' ? (
+      {!is3dMode && (
         <EditorialLandingHero
           projects={PROJECTS}
           landingMode={landingMode}
           onChangeMode={handleChangeLandingMode}
-          onOpenCv={() => setIsCvOpen(true)}
+          onOpenCv={handleOpenCv}
         />
-      ) : (
-        <>
-          {/* ── ACT I: INTERACTIVE 3D STUDIO FLOORPLAN & PUBG GAME POV ─────────── */}
-          <section
-            data-testid="studio-3d-section"
-            aria-label="Studio 3D Interaktif Ahmat Setiadi"
-            className={`relative w-full min-h-[560px] h-[calc(100dvh-64px)] max-h-[920px] overflow-hidden border-b border-[#DDD6C7] bg-[#102224] ${
-              isPlayingPov ? 'md:cursor-none' : ''
-            }`}
-          >
+      )}
+
+      {/* ── ACT I: INTERACTIVE 3D STUDIO FLOORPLAN & PUBG GAME POV ─────────── */}
+      {/* Lazily mounted on first 3D visit, then kept warm & loop-paused when hidden */}
+      {hasActivated3d && (
+      <section
+        data-testid="studio-3d-section"
+        aria-label="Studio 3D Interaktif Ahmat Setiadi"
+        aria-hidden={!is3dMode}
+        className={`relative w-full min-h-[560px] h-[calc(100dvh-64px)] max-h-[920px] overflow-hidden border-b border-[#DDD6C7] bg-[#102224] ${
+          is3dMode ? 'block' : 'hidden'
+        } ${isPlayingPov ? 'md:cursor-none' : ''}`}
+      >
         {/* Full-bleed Interactive Three.js 3D Studio Canvas (visual 3D kept intact) */}
         <div className="absolute inset-0 z-0">
           <StudioOfficeScene
             ref={sceneRef}
+            active={is3dMode}
+            needsLiveTelemetry={needsLiveTelemetry}
             cameraMode={cameraMode}
             gamePaused={gamePaused}
             autoTour={autoTour}
@@ -642,7 +670,7 @@ export const HomeView: React.FC = () => {
                   data-testid="toggle-minimap-button"
                   onClick={() => setMinimapOpen((prev) => !prev)}
                   aria-expanded={minimapOpen}
-                  className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shadow-md ${
+                  className={`hidden md:inline-flex items-center gap-1.5 h-[46px] sm:h-[44px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shadow-md ${
                     minimapOpen
                       ? 'bg-[#E7D8BE] border-[#D97D54] text-[#142628]'
                       : 'bg-[#FAF8F3]/95 border-[#DDD6C7] text-[#142628] hover:border-[#193A3C]'
@@ -656,7 +684,7 @@ export const HomeView: React.FC = () => {
                   type="button"
                   data-testid="toggle-pov-button"
                   onClick={handleEnterGameMode}
-                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-[#D97D54] text-[#142628] text-xs font-bold hover:bg-[#E2A27E] transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_20px_-6px_rgba(0,0,0,0.55)]"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 h-[46px] sm:h-[44px] px-3.5 sm:px-4 rounded-xl bg-[#D97D54] text-[#142628] text-xs font-bold hover:bg-[#E2A27E] transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_20px_-6px_rgba(0,0,0,0.55)]"
                 >
                   <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="sm:hidden">Mode 3D (POV)</span>
@@ -918,23 +946,22 @@ export const HomeView: React.FC = () => {
             </div>
           </>
         )}
-          </section>
-
-          {/* ── ACT II: RINGKASAN PROFIL & POIN NILAI UNTUK HRD / KLIEN ───────── */}
-          <EditorialManifestoStrip onOpenCv={() => setIsCvOpen(true)} />
-        </>
+      </section>
       )}
+
+      {/* ── ACT II: RINGKASAN PROFIL & POIN NILAI UNTUK HRD / KLIEN ───────── */}
+      {is3dMode && <EditorialManifestoStrip onOpenCv={handleOpenCv} />}
 
       {/* ── ACT III: ARSIP STUDI KASUS INTERAKTIF ──────────────────────────── */}
       <InteractiveCaseStudyStage projects={PROJECTS} />
 
       {/* ── ACT IV: PENUTUP REKRUTMEN & KOLABORASI + FOOTER ────────────────── */}
-      <StudioClosingFolio onOpenCv={() => setIsCvOpen(true)} />
+      <StudioClosingFolio onOpenCv={handleOpenCv} />
 
       <CvModal
         isOpen={isCvOpen}
-        onClose={() => setIsCvOpen(false)}
-        onContactClick={() => router.push('/contact')}
+        onClose={handleCloseCv}
+        onContactClick={handleContactClick}
       />
     </div>
   );

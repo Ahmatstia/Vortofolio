@@ -148,7 +148,7 @@ export function buildStudioDiorama(
   // ── Shared Procedural Textures ─────────────────────────────────────────────
   const floorTex = trackTex(createStudioFloorTexture(maxAnisotropy));
   const woodTex = trackTex(createWoodGrainTexture(maxAnisotropy));
-  const skylineTex = trackTex(createSkylineWindowTexture(maxAnisotropy));
+  const skylineTex = windowGlassMat ? null : trackTex(createSkylineWindowTexture(maxAnisotropy));
   const blueprintPosterTex = trackTex(createWallPosterTexture('blueprint', maxAnisotropy));
   const aiPosterTex = trackTex(createWallPosterTexture('ai-poster', maxAnisotropy));
   const codeScreenTex = trackTex(createScreenTexture('code', maxAnisotropy));
@@ -358,8 +358,8 @@ export function buildStudioDiorama(
     windowGlassMat ??
     trackMat(
       new THREE.MeshStandardMaterial({
-        map: skylineTex,
-        emissiveMap: skylineTex,
+        map: skylineTex ?? undefined,
+        emissiveMap: skylineTex ?? undefined,
         emissive: 0xffffff,
         emissiveIntensity: 0.78,
         roughness: 0.18,
@@ -675,8 +675,9 @@ export function buildStudioDiorama(
   mDeskReturn.castShadow = true;
   mobileGroup.add(mDeskReturn);
 
-  // Cylindrical matte steel legs with brass floor feet
-  const legGeo = trackGeo(new THREE.CylinderGeometry(0.028, 0.026, 0.73, 12));
+  // Cylindrical matte steel legs with brass floor feet (shared geometries)
+  const legGeo = trackGeo(new THREE.CylinderGeometry(0.028, 0.026, 0.73, 10));
+  const footCapGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.034, 0.04, 10));
   const mLegCoords: Array<[number, number]> = [
     [-5.52, -3.48],
     [-3.68, -3.48],
@@ -689,7 +690,7 @@ export function buildStudioDiorama(
     leg.position.set(lx, 0.365, lz);
     leg.castShadow = true;
     mobileGroup.add(leg);
-    const footCap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.034, 0.04, 12)), goldMetalMat);
+    const footCap = new THREE.Mesh(footCapGeo, goldMetalMat);
     footCap.position.set(lx, 0.02, lz);
     mobileGroup.add(footCap);
   }
@@ -1010,7 +1011,7 @@ export function buildStudioDiorama(
     leg.position.set(lx, 0.365, lz);
     leg.castShadow = true;
     webGroup.add(leg);
-    const footCap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.034, 0.04, 12)), goldMetalMat);
+    const footCap = new THREE.Mesh(footCapGeo, goldMetalMat);
     footCap.position.set(lx, 0.02, lz);
     webGroup.add(footCap);
   }

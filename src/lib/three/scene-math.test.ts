@@ -4,10 +4,12 @@ import {
   MATERIAL_FINISHES,
   SCENE_PRESETS,
   buildSynapseEdgeIndices,
+  computeAdaptivePixelRatio,
   computeExplodedOffset,
   computeFibonacciSpherePoints,
   dampValue,
   detectSoftwareRendererName,
+  shouldEmitStudioSnapshot,
 } from './scene-math';
 
 test('detectSoftwareRendererName flags CPU renderers and passes hardware GPUs', () => {
@@ -16,6 +18,57 @@ test('detectSoftwareRendererName flags CPU renderers and passes hardware GPUs', 
   assert.equal(detectSoftwareRendererName('Microsoft Basic Render Driver'), true);
   assert.equal(detectSoftwareRendererName('ANGLE (Apple, Apple M3 Pro, OpenGL 4.1)'), false);
   assert.equal(detectSoftwareRendererName('NVIDIA GeForce RTX 4080'), false);
+});
+
+test('computeAdaptivePixelRatio caps high-DPI fillrate cleanly on desktop, mobile, and software GL', () => {
+  assert.equal(computeAdaptivePixelRatio(3, 1440, true), 1);
+  assert.equal(computeAdaptivePixelRatio(3, 390, false), 1.25);
+  assert.equal(computeAdaptivePixelRatio(1, 390, false), 1);
+  assert.equal(computeAdaptivePixelRatio(2, 1440, false), 1.5);
+  assert.equal(computeAdaptivePixelRatio(1.25, 1440, false), 1.25);
+});
+
+test('shouldEmitStudioSnapshot suppresses idle telemetry churn while firing on zone/tour changes', () => {
+  assert.equal(
+    shouldEmitStudioSnapshot({
+      zoneChanged: false,
+      tourChanged: false,
+      needsLiveTelemetry: false,
+      elapsedSinceEmitMs: 500,
+      emitIntervalMs: 110,
+    }),
+    false
+  );
+  assert.equal(
+    shouldEmitStudioSnapshot({
+      zoneChanged: true,
+      tourChanged: false,
+      needsLiveTelemetry: false,
+      elapsedSinceEmitMs: 0,
+      emitIntervalMs: 110,
+    }),
+    true
+  );
+  assert.equal(
+    shouldEmitStudioSnapshot({
+      zoneChanged: false,
+      tourChanged: false,
+      needsLiveTelemetry: true,
+      elapsedSinceEmitMs: 40,
+      emitIntervalMs: 50,
+    }),
+    false
+  );
+  assert.equal(
+    shouldEmitStudioSnapshot({
+      zoneChanged: false,
+      tourChanged: false,
+      needsLiveTelemetry: true,
+      elapsedSinceEmitMs: 55,
+      emitIntervalMs: 50,
+    }),
+    true
+  );
 });
 
 test('computeFibonacciSpherePoints produces exact count on target sphere radius', () => {

@@ -89,26 +89,29 @@ void main() {
   vec3 sky = mix(zenithCol, midSkyCol, smoothstep(0.82, 0.12, elev));
   sky = mix(sky, horizonCol, horizonMix * 0.85);
 
-  // Soft distant atmospheric aurora wash projected onto upper sky dome
+  // Soft distant atmospheric aurora wash projected onto upper sky dome (early-out outside sky band)
   float skyBandMask = smoothstep(-0.08, 0.14, elev) * smoothstep(0.88, 0.24, elev);
-  vec2 skyProj = dir.xz / (abs(dir.y) + 0.36);
+  float veil = 0.0;
+  if (skyBandMask > 0.005) {
+    vec2 skyProj = dir.xz / (abs(dir.y) + 0.36);
 
-  float flowT = uTime * 0.14;
-  float warp = fbm2(skyProj * 0.55 + vec2(flowT, -flowT * 0.65));
-  float band1 = fbm3(vec2(skyProj.x * 0.72 + warp * 1.45, skyProj.y * 0.48 - flowT * 0.8));
-  float band2 = fbm2(vec2(skyProj.x * 1.35 - flowT * 0.5, skyProj.y * 0.85 + warp * 1.2));
+    float flowT = uTime * 0.14;
+    float warp = fbm2(skyProj * 0.55 + vec2(flowT, -flowT * 0.65));
+    float band1 = fbm2(vec2(skyProj.x * 0.72 + warp * 1.45, skyProj.y * 0.48 - flowT * 0.8));
+    float band2 = vnoise(vec2(skyProj.x * 1.35 - flowT * 0.5, skyProj.y * 0.85 + warp * 1.2));
 
-  float veil = smoothstep(0.36, 0.84, band1) * (0.45 + 0.55 * band2) * skyBandMask;
-  // Slightly richer toward North (-Z)
-  float northBias = 0.55 + 0.45 * smoothstep(0.35, -0.65, dir.z);
+    veil = smoothstep(0.36, 0.84, band1) * (0.45 + 0.55 * band2) * skyBandMask;
+    // Slightly richer toward North (-Z)
+    float northBias = 0.55 + 0.45 * smoothstep(0.35, -0.65, dir.z);
 
-  vec3 emeraldWash = vec3(0.08, 0.78, 0.52);
-  vec3 tealWash = vec3(0.08, 0.56, 0.74);
-  vec3 violetWash = vec3(0.42, 0.22, 0.78);
+    vec3 emeraldWash = vec3(0.08, 0.78, 0.52);
+    vec3 tealWash = vec3(0.08, 0.56, 0.74);
+    vec3 violetWash = vec3(0.42, 0.22, 0.78);
 
-  vec3 washCol = mix(emeraldWash, tealWash, smoothstep(0.05, 0.36, elev));
-  washCol = mix(washCol, violetWash, smoothstep(0.32, 0.72, elev));
-  sky += washCol * veil * northBias * 0.42;
+    vec3 washCol = mix(emeraldWash, tealWash, smoothstep(0.05, 0.36, elev));
+    washCol = mix(washCol, violetWash, smoothstep(0.32, 0.72, elev));
+    sky += washCol * veil * northBias * 0.42;
+  }
 
   // Crisp twinkling arctic starfield above horizon
   if (elev > -0.02) {
@@ -189,30 +192,31 @@ ${GLSL_NOISE_CHUNK}
 void main() {
   float t = uTime * uSpeed + uPhase;
 
-  // Soft horizontal ribbon edge taper (zero hard seam at ribbon ends)
+  // Soft horizontal ribbon edge taper (early-out at transparent ends)
   float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+  if (edgeX < 0.004 || vUv.y > 0.985) discard;
 
   // Real aurora vertical profile: crisp luminous ionization base -> feathery tapering rays upward
-  float bottomEdgeWarp = (fbm2(vec2(vUv.x * 4.6 + t * 0.38, t * 0.16)) - 0.5) * 0.12;
+  float bottomEdgeWarp =
+    (sin(vUv.x * 13.0 + t * 0.75) * 0.55 + cos(vUv.x * 27.0 - t * 0.45) * 0.45) * 0.048;
   float yShifted = clamp(vUv.y + bottomEdgeWarp, 0.0, 1.0);
 
   float bottomCrisp = smoothstep(0.0, 0.085, yShifted);
   float topFeather = pow(1.0 - smoothstep(0.08, 1.0, yShifted), 1.45);
 
-  // Domain-warped flowing plasma folds
+  // Domain-warped flowing plasma folds (streamlined 2-octave FBM + fine noise)
   float foldWarp = fbm2(vec2(vUv.x * 4.2 - t * 0.26, yShifted * 0.65 + t * 0.1));
 
   // Anisotropic vertical velvet striations ("dancing magnetic field pillars")
-  // High horizontal frequency + very low vertical frequency creates genuine silky vertical aurora streaks
   float rayX = vUv.x * 42.0 + foldWarp * 5.4 + sin(t * 0.42 + vUv.x * 6.0) * 0.85;
-  float raysSilky = fbm3(vec2(rayX, yShifted * 0.48 - t * 0.32));
+  float raysSilky = fbm2(vec2(rayX, yShifted * 0.48 - t * 0.32));
   float raysUltraFine = vnoise(vec2(vUv.x * 92.0 + foldWarp * 7.8 - t * 0.65, yShifted * 0.32 - t * 0.45));
-  float raysBroad = fbm2(vec2(vUv.x * 11.5 + foldWarp * 2.4 - t * 0.2, yShifted * 0.45 - t * 0.18));
+  float raysBroad = vnoise(vec2(vUv.x * 11.5 + foldWarp * 2.4 - t * 0.2, yShifted * 0.45 - t * 0.18));
 
   // Luminous glowing ribbon edge along lower ~100km oxygen ionization rim
   float lowerCore = exp(-pow((yShifted - 0.095) / 0.072, 2.0));
 
-  float rayStructure = smoothstep(0.14, 0.86, raysBroad * 0.45 + raysSilky * 0.4 + raysUltraFine * 0.25);
+  float rayStructure = smoothstep(0.14, 0.86, raysBroad * 0.42 + raysSilky * 0.42 + raysUltraFine * 0.26);
   float verticalPillars = pow(clamp(raysSilky * 0.72 + raysUltraFine * 0.36, 0.0, 1.0), 1.35);
   float shimmer = 0.82 + 0.18 * sin(vUv.x * 46.0 - t * 2.1 + foldWarp * 6.5);
 
@@ -485,7 +489,7 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
-  const timeUniforms: Array<{ value: number }> = [];
+  const sharedTime = { value: 0 };
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -497,13 +501,11 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
   };
 
   // 1. Arctic Night Sky Dome
-  const skyGeo = trackGeo(new THREE.SphereGeometry(54, 40, 28));
-  const skyTime = { value: 0 };
-  timeUniforms.push(skyTime);
+  const skyGeo = trackGeo(new THREE.SphereGeometry(54, 28, 18));
   const skyMat = trackMat(
     new THREE.ShaderMaterial({
       uniforms: {
-        uTime: skyTime,
+        uTime: sharedTime,
       },
       vertexShader: SKY_DOME_VERT,
       fragmentShader: SKY_DOME_FRAG,
@@ -521,20 +523,17 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
   auroraGroup.name = 'AuroraCurtainRibbons';
   for (let i = 0; i < WINTER_AURORA_RIBBONS.length; i++) {
     const spec = WINTER_AURORA_RIBBONS[i];
-    const data = buildAuroraRibbonGeometryData(spec, 76, 14);
+    const data = buildAuroraRibbonGeometryData(spec, 56, 10);
     const geo = trackGeo(new THREE.BufferGeometry());
     geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
     geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
     geo.computeVertexNormals();
 
-    const uTime = { value: 0 };
-    timeUniforms.push(uTime);
-
     const mat = trackMat(
       new THREE.ShaderMaterial({
         uniforms: {
-          uTime,
+          uTime: sharedTime,
           uSpeed: { value: spec.speed },
           uPhase: { value: spec.phase },
           uIntensity: { value: spec.intensity },
@@ -560,12 +559,10 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
   root.add(auroraGroup);
 
   // 3. Live Animated Aurora + Snowy Mountain Window Glass Shader (mounted in studio north windows)
-  const winTime = { value: 0 };
-  timeUniforms.push(winTime);
   const windowMaterial = trackMat(
     new THREE.ShaderMaterial({
       uniforms: {
-        uTime: winTime,
+        uTime: sharedTime,
       },
       vertexShader: WINDOW_AURORA_VERT,
       fragmentShader: WINDOW_AURORA_FRAG,
@@ -573,19 +570,17 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
   );
 
   // 4. GPU-Animated Soft Winter Snowfall
-  const snowData = buildSnowfieldData(260);
+  const snowData = buildSnowfieldData(240);
   const snowGeo = trackGeo(new THREE.BufferGeometry());
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowData.positions, 3));
   snowGeo.setAttribute('aSeed', new THREE.BufferAttribute(snowData.seeds, 3));
   snowGeo.setAttribute('aSize', new THREE.BufferAttribute(snowData.sizes, 1));
 
-  const snowTime = { value: 0 };
-  timeUniforms.push(snowTime);
   const snowMat = trackMat(
     new THREE.ShaderMaterial({
       uniforms: {
-        uTime: snowTime,
-        uPixelRatio: { value: Math.min(pixelRatio, 2) },
+        uTime: sharedTime,
+        uPixelRatio: { value: Math.min(pixelRatio, 1.5) },
       },
       vertexShader: SNOW_VERT,
       fragmentShader: SNOW_FRAG,
@@ -602,12 +597,10 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
 
   // 5. Soft Aurora-Reflecting Arctic Snowfield Ground Plane under the Studio Plinth
   const snowGroundGeo = trackGeo(new THREE.PlaneGeometry(76, 76));
-  const groundTime = { value: 0 };
-  timeUniforms.push(groundTime);
   const snowGroundMat = trackMat(
     new THREE.ShaderMaterial({
       uniforms: {
-        uTime: groundTime,
+        uTime: sharedTime,
       },
       vertexShader: SNOW_GROUND_VERT,
       fragmentShader: SNOW_GROUND_FRAG,
@@ -622,13 +615,11 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
   root.add(snowGround);
 
   // 6. Distant Snow-Capped Arctic Mountain Silhouette Ring Encircling the Horizon
-  const mtnGeo = trackGeo(new THREE.CylinderGeometry(34, 34, 5.2, 64, 1, true));
-  const mtnTime = { value: 0 };
-  timeUniforms.push(mtnTime);
+  const mtnGeo = trackGeo(new THREE.CylinderGeometry(34, 34, 5.2, 48, 1, true));
   const mtnMat = trackMat(
     new THREE.ShaderMaterial({
       uniforms: {
-        uTime: mtnTime,
+        uTime: sharedTime,
       },
       vertexShader: MOUNTAIN_RING_VERT,
       fragmentShader: MOUNTAIN_RING_FRAG,
@@ -644,9 +635,7 @@ export function buildWinterAuroraSystem(pixelRatio: number): WinterAuroraSystem 
   root.add(mountainRing);
 
   const update = (elapsedSec: number) => {
-    for (let i = 0; i < timeUniforms.length; i++) {
-      timeUniforms[i].value = elapsedSec;
-    }
+    sharedTime.value = elapsedSec;
   };
 
   const dispose = () => {

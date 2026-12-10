@@ -10,9 +10,8 @@ interface StudioClosingFolioProps {
 
 const CONTACT_EMAIL = 'ahmatstay07@gmail.com';
 
-export const StudioClosingFolio: React.FC<StudioClosingFolioProps> = ({
-  onOpenCv,
-}) => {
+export const StudioClosingFolio: React.FC<StudioClosingFolioProps> = React.memo(
+  function StudioClosingFolio({ onOpenCv }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
@@ -131,4 +130,4 @@ export const StudioClosingFolio: React.FC<StudioClosingFolioProps> = ({
       </div>
     </footer>
   );
-};
+});

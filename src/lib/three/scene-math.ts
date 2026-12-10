@@ -144,6 +144,39 @@ export function detectSoftwareRendererName(rendererString: string): boolean {
 }
 
 /**
+ * Caps WebGL pixel ratio smartly to avoid 4x-9x fragment shader fillrate stalls
+ * on high-DPI Retina/mobile screens while keeping edges visually sharp.
+ */
+export function computeAdaptivePixelRatio(
+  devicePixelRatio: number,
+  viewportWidth: number,
+  isSoftwareGl: boolean
+): number {
+  if (isSoftwareGl) return 1;
+  const safeDpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const cap = viewportWidth < 768 ? 1.25 : 1.5;
+  return Math.min(safeDpr, cap);
+}
+
+export interface StudioSnapshotGateInput {
+  zoneChanged: boolean;
+  tourChanged: boolean;
+  needsLiveTelemetry: boolean;
+  elapsedSinceEmitMs: number;
+  emitIntervalMs: number;
+}
+
+/**
+ * Gates React HUD telemetry emissions so idle 3D Overview browsing triggers zero
+ * unnecessary 10Hz React re-renders while POV compass/minimap stay responsive.
+ */
+export function shouldEmitStudioSnapshot(input: StudioSnapshotGateInput): boolean {
+  if (input.zoneChanged || input.tourChanged) return true;
+  if (!input.needsLiveTelemetry) return false;
+  return input.elapsedSinceEmitMs >= input.emitIntervalMs;
+}
+
+/**
  * Generates deterministic evenly-distributed points on a sphere using the
  * golden angle Fibonacci lattice.
  */

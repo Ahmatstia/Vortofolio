@@ -7,7 +7,7 @@ export type HomeLandingModeValue = '3d' | 'editorial';
 export function resolveLandingMode(
   storedValue: string | null | undefined
 ): HomeLandingModeValue {
-  return storedValue === 'editorial' ? 'editorial' : '3d';
+  return storedValue === '3d' ? '3d' : 'editorial';
 }
 
 export const PROJECT_FILTER_CATEGORIES: ProjectFilterCategory[] = [
