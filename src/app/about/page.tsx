@@ -2,8 +2,9 @@ import { AboutView } from '@/components/sections/AboutView';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'About | ahmtstia',
-  description: 'Learn more about ahmtstia',
+  title: 'Tentang — Ahmat Setiadi',
+  description:
+    'Biografi, rekam jejak pendidikan, dan keahlian teknis Ahmat Setiadi dalam Sistem Cerdas (AI), Mobile, dan Web.',
 };
 
 export default function AboutPage() {

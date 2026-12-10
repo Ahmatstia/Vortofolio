@@ -15,32 +15,35 @@ const PROCESS_STEPS = [
     title: 'Analisis & Riset Kebutuhan',
     description:
       'Memahami batasan masalah, mengumpulkan dataset citra atau teks untuk model AI, serta merencanakan arsitektur sistem web dan mobile.',
-    accent: 'text-[#2563EB]',
+    accent: 'text-[#C86B43]',
   },
   {
     number: '02',
     title: 'Perancangan Sistem & UI/UX',
     description:
       'Menyusun alur pengguna, struktur basis data offline/cloud, serta desain antarmuka dengan hierarki visual yang jelas.',
-    accent: 'text-[#EA580C]',
+    accent: 'text-[#193A3C]',
   },
   {
     number: '03',
     title: 'Eksperimen & Pelatihan Model AI',
     description:
       'Melakukan pra-pemrosesan data, membangun arsitektur model seperti CNN untuk klasifikasi citra, dan mengevaluasi akurasi secara terukur.',
-    accent: 'text-[#0D9488]',
+    accent: 'text-[#C86B43]',
   },
   {
     number: '04',
     title: 'Pengembangan & Integrasi',
     description:
       'Mengimplementasikan antarmuka Web/Mobile dan mengintegrasikannya bersama backend serta model AI agar siap digunakan secara andal.',
-    accent: 'text-[#4F46E5]',
+    accent: 'text-[#193A3C]',
   },
 ];
 
-export const ProcessModal: React.FC<ProcessModalProps> = ({ isOpen, onClose }) => {
+export const ProcessModal: React.FC<ProcessModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -63,41 +66,43 @@ export const ProcessModal: React.FC<ProcessModalProps> = ({ isOpen, onClose }) =
       role="dialog"
       aria-modal="true"
       aria-labelledby="process-modal-title"
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/60"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#102224]/65"
       onClick={onClose}
     >
       <div
-        className="bg-white w-full max-w-2xl max-h-[86vh] overflow-y-auto rounded-2xl p-6 sm:p-8 border border-[#E2E8F4] shadow-2xl relative"
+        className="bg-[#FAF8F3] w-full max-w-2xl max-h-[86vh] overflow-y-auto rounded-2xl p-6 sm:p-8 border border-[#DDD6C7] shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup Metodologi"
-          className="absolute top-5 right-5 w-10 h-10 rounded-xl bg-[#F8FAFC] border border-[#E2E8F4] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors flex items-center justify-center text-[#0F172A] cursor-pointer"
+          className="absolute top-5 right-5 w-10 h-10 rounded-xl bg-[#F4F1EA] border border-[#DDD6C7] hover:border-[#193A3C] transition-colors flex items-center justify-center text-[#142628] cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <p className="text-xs font-semibold text-[#2563EB] mb-1">Metodologi</p>
+        <p className="text-xs font-semibold text-[#D97D54] mb-1">Metodologi</p>
         <h2
           id="process-modal-title"
-          className="font-serif-display text-3xl sm:text-4xl font-bold text-[#0F172A] mb-6 pr-12"
+          className="font-display-arch text-3xl sm:text-4xl font-bold text-[#142628] mb-6 pr-12"
         >
           Alur Pengembangan Sistem
         </h2>
 
-        <div className="divide-y divide-[#E2E8F4] border-y border-[#E2E8F4] mb-8">
+        <div className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] mb-8">
           {PROCESS_STEPS.map((step) => (
             <div key={step.number} className="py-5 flex gap-5 items-start">
-              <span className={`font-mono-tabular text-sm font-bold ${step.accent} pt-1`}>
+              <span
+                className={`font-mono-tabular text-sm font-bold ${step.accent} pt-1 shrink-0`}
+              >
                 {step.number}.
               </span>
               <div>
-                <h3 className="font-serif-display text-2xl font-bold text-[#0F172A] mb-1">
+                <h3 className="font-display-arch text-xl sm:text-2xl font-bold text-[#142628] mb-1">
                   {step.title}
                 </h3>
-                <p className="text-sm text-[#475569] leading-relaxed">
+                <p className="text-sm text-[#495C5D] leading-relaxed">
                   {step.description}
                 </p>
               </div>
@@ -108,7 +113,7 @@ export const ProcessModal: React.FC<ProcessModalProps> = ({ isOpen, onClose }) =
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-3 rounded-xl bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors cursor-pointer"
+          className="w-full py-3 rounded-xl bg-[#193A3C] text-[#FAF8F3] text-sm font-semibold hover:bg-[#112A2C] transition-colors cursor-pointer"
         >
           Tutup Ringkasan
         </button>
